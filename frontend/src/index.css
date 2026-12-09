@@ -13,7 +13,9 @@ body { background: var(--color-canvas); color: var(--color-ink); -webkit-font-sm
 :focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2px; }
 ::-webkit-scrollbar { width: 10px; height: 10px } ::-webkit-scrollbar-thumb { background: #d5d9e0; border-radius: 8px; border: 2px solid transparent; background-clip: content-box }
 .dt { width: 100%; table-layout: fixed; border-collapse: collapse; }
-.dt th, .dt td { padding: 0 1rem; vertical-align: middle; text-align: left; }
+.dt th, .dt td { padding: 0 0.75rem; vertical-align: middle; text-align: left; }
+.dt th:first-child, .dt td:first-child { padding-left: 1rem; }
+.dt th:last-child, .dt td:last-child { padding-right: 0.75rem; }
 .dt th { height: 2.5rem; white-space: nowrap; }
 .dt td { height: 3.5rem; }
 .dt .num { text-align: right; }

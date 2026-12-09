@@ -35,9 +35,9 @@ function ScoreCell({ l }: { l: Lead }) {
   if (l.score == null || !l.priority_band) return <span className="text-[12px] text-slate-400">—</span>
   const b = BAND[l.priority_band as keyof typeof BAND]
   return (
-    <div className="flex items-center gap-2.5">
-      <span className="tnum w-6 text-[13px] font-semibold">{l.score}</span>
-      <div className="h-1 w-14 overflow-hidden rounded-full bg-slate-100"><div className={`h-full ${b.bar}`} style={{ width: `${l.score}%` }} /></div>
+    <div className="flex items-center gap-2 whitespace-nowrap">
+      <span className="tnum w-5 text-[13px] font-semibold">{l.score}</span>
+      <div className="h-1 w-10 shrink-0 overflow-hidden rounded-full bg-slate-100"><div className={`h-full ${b.bar}`} style={{ width: `${l.score}%` }} /></div>
       <span className={`text-[12px] font-medium ${b.text}`}>{l.priority_band}</span>
     </div>
   )
@@ -48,7 +48,7 @@ function Nav({ view, setView }: { view: string; setView: (v: 'leads' | 'runs') =
     <button onClick={() => setView(id)} className={`flex h-8 w-full items-center gap-2.5 rounded-md px-2.5 text-[13px] font-medium ${view === id ? 'bg-white text-ink shadow-xs ring-1 ring-line' : 'text-slate-600 hover:bg-white/60'}`}>{icon}{text}</button>
   )
   return (
-    <aside className="fixed inset-y-0 left-0 hidden w-56 flex-col border-r border-line bg-[#f1f3f6] p-3 lg:flex">
+    <aside className="fixed inset-y-0 left-0 hidden w-52 flex-col border-r border-line bg-[#f1f3f6] p-3 lg:flex">
       <div className="mb-5 flex items-center gap-2 px-2 pt-1">
         <div className="grid h-7 w-7 place-items-center rounded-md bg-ink text-white"><Sparkles size={14} /></div>
         <div className="leading-tight"><div className="text-[13px] font-semibold">Sanna Leads</div><div className="text-[11px] text-slate-500">Sales intelligence</div></div>
@@ -116,13 +116,13 @@ export default function App() {
   return (
     <div className="min-h-screen">
       <Nav view={view} setView={setView} />
-      <div className="lg:pl-56">
-        <header className="flex items-end justify-between px-8 pb-5 pt-7">
-          <div>
+      <div className="lg:pl-52">
+        <header className="flex flex-wrap items-center justify-between gap-4 px-6 pb-5 pt-6">
+          <div className="min-w-0">
             <h1 className="text-[20px] font-semibold tracking-tight">{view === 'leads' ? 'Leads' : 'Discovery runs'}</h1>
             <p className="mt-1 text-[13px] text-slate-500">{view === 'leads' ? 'Bengaluru businesses ranked by fit for Sanna’s services, with evidence for every score.' : 'History of lead-discovery batches, with counts and failures.'}</p>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-2">
             {view === 'leads' && <>
               <button onClick={runBatch} disabled={batch || pending === 0} className={btn} title="Research and score all new leads">{batch ? <Loader2 size={14} className="animate-spin" /> : <FlaskConical size={14} />}Research &amp; score{pending > 0 && <span className="tnum rounded bg-slate-100 px-1.5 text-[11px] text-slate-600">{pending}</span>}</button>
               <a href="/api/export?format=xlsx" className={btn}><Download size={14} />Export</a>
@@ -131,7 +131,7 @@ export default function App() {
           </div>
         </header>
 
-        <main className="space-y-4 px-8 pb-12">
+        <main className="space-y-4 px-6 pb-12">
           {view === 'runs' ? <RunsView /> : <>
             <div className="grid grid-cols-2 divide-x divide-line overflow-hidden rounded-lg border border-line bg-white shadow-xs lg:grid-cols-4">
               <Stat label="Total leads" value={sum?.total ?? '–'} hint={sum ? `${sum.today.saved} added today` : undefined} />
@@ -140,10 +140,10 @@ export default function App() {
               <Stat label="Drafts for review" value={sum?.drafts ?? '–'} hint={sum ? `${sum.qualified} scored` : undefined} />
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <div className="relative">
                 <Search size={14} className="absolute left-2.5 top-2.5 text-slate-400" />
-                <input value={q} onChange={e => setQ(e.target.value)} placeholder="Search company or domain" className={`${field} w-72 pl-8`} />
+                <input value={q} onChange={e => setQ(e.target.value)} placeholder="Search company or domain" className={`${field} w-64 pl-8`} />
               </div>
               <select value={priority} onChange={e => setPriority(e.target.value)} className={field}><option value="">Priority: all</option><option>Hot</option><option>Warm</option><option>Cold</option></select>
               <select value={status} onChange={e => setStatus(e.target.value)} className={field}><option value="">Status: all</option>{STATUSES.map(s => <option key={s} value={s}>{label(s)}</option>)}</select>
@@ -152,8 +152,8 @@ export default function App() {
             </div>
 
             <div className="dt-wrap rounded-lg border border-line bg-white shadow-xs">
-              <table className="dt min-w-[900px] text-[13px]">
-                <colgroup><col /><col style={{ width: 210 }} /><col style={{ width: 190 }} /><col style={{ width: 190 }} /><col style={{ width: 150 }} /><col style={{ width: 40 }} /></colgroup>
+              <table className="dt min-w-[740px] text-[13px]">
+                <colgroup><col style={{ width: '30%' }} /><col style={{ width: '22%' }} /><col style={{ width: '19%' }} /><col style={{ width: '15%' }} /><col style={{ width: '11%' }} /><col style={{ width: 28 }} /></colgroup>
                 <thead className="border-b border-line bg-slate-50/70 text-[11px] font-medium uppercase tracking-wider text-slate-500">
                   <tr><th>Company</th><th>Recommended service</th><th>Contact</th><th>Score</th><th>Status</th><th /></tr>
                 </thead>
