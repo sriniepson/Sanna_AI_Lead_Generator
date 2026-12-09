@@ -19,7 +19,7 @@ export interface Summary {
   today: { runs: number; fetched: number; saved: number; duplicates: number; failed: number; est_cost_inr: number }
 }
 export interface Run {
-  run_id: string; started_at: string; industry: string; city: string; status: string
+  run_id: string; source_name: string; started_at: string; industry: string; city: string; status: string
   fetched: number; saved: number; duplicates: number; failed: number; error: string | null
 }
 async function j<T>(r: Response): Promise<T> {

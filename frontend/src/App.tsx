@@ -1,121 +1,191 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Plus, Search, ExternalLink, Sparkles, Users, Flame, Mail, Globe, Download, Loader2, FlaskConical } from 'lucide-react'
-import { api, type Lead, type Summary } from './api'
+import { Plus, Search, Download, Loader2, FlaskConical, Users, History, ChevronRight, Sparkles, X, CircleAlert } from 'lucide-react'
+import { api, type Lead, type Run, type Summary } from './api'
 import DiscoveryDrawer from './DiscoveryDrawer'
 import LeadDrawer from './LeadDrawer'
 
 const STATUSES = ['new', 'researched', 'research_failed', 'qualified', 'contacted', 'rejected']
-const band: Record<string, string> = {
-  Hot: 'bg-emerald-50 text-emerald-700 ring-emerald-600/20',
-  Warm: 'bg-amber-50 text-amber-700 ring-amber-600/20',
-  Cold: 'bg-slate-100 text-slate-600 ring-slate-500/20',
+const label = (s: string) => s.replace(/_/g, ' ').replace(/^./, c => c.toUpperCase())
+const BAND = {
+  Hot: { dot: 'bg-emerald-500', text: 'text-emerald-700', bar: 'bg-emerald-500' },
+  Warm: { dot: 'bg-amber-500', text: 'text-amber-700', bar: 'bg-amber-500' },
+  Cold: { dot: 'bg-slate-400', text: 'text-slate-600', bar: 'bg-slate-400' },
+} as const
+const STATUS_DOT: Record<string, string> = { new: 'bg-slate-400', researched: 'bg-sky-500', research_failed: 'bg-rose-500', qualified: 'bg-indigo-500', contacted: 'bg-emerald-500', rejected: 'bg-slate-300' }
+
+const btn = 'inline-flex h-8 items-center gap-1.5 rounded-md border border-line bg-white px-3 text-[13px] font-medium text-slate-700 shadow-xs hover:bg-slate-50 disabled:opacity-50'
+const field = 'h-8 rounded-md border border-line bg-white px-2.5 text-[13px] text-slate-700 outline-none hover:border-slate-300 focus:border-brand focus:ring-2 focus:ring-brand/15'
+
+function Stat({ label, value, hint }: { label: string; value: number | string; hint?: string }) {
+  return (
+    <div className="px-5 py-4">
+      <div className="text-[12px] font-medium text-slate-500">{label}</div>
+      <div className="tnum mt-1 text-[26px] font-semibold leading-none tracking-tight">{value}</div>
+      {hint && <div className="mt-1.5 text-[12px] text-slate-400">{hint}</div>}
+    </div>
+  )
 }
 
-function Kpi({ icon, label, value }: { icon: React.ReactNode; label: string; value: number | string }) {
+function Initials({ name }: { name: string }) {
+  const t = name.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase()
+  return <div className="grid h-8 w-8 shrink-0 place-items-center rounded-md bg-slate-100 text-[11px] font-semibold text-slate-600">{t}</div>
+}
+
+function ScoreCell({ l }: { l: Lead }) {
+  if (l.score == null || !l.priority_band) return <span className="text-[12px] text-slate-400">—</span>
+  const b = BAND[l.priority_band as keyof typeof BAND]
   return (
-    <div className="rounded-xl border border-slate-200 bg-white p-4 flex items-center gap-3">
-      <div className="h-9 w-9 rounded-lg bg-indigo-50 text-indigo-600 grid place-items-center">{icon}</div>
-      <div><div className="text-2xl font-semibold leading-none">{value}</div><div className="text-xs text-slate-500 mt-1">{label}</div></div>
+    <div className="flex items-center gap-2.5">
+      <span className="tnum w-6 text-[13px] font-semibold">{l.score}</span>
+      <div className="h-1 w-14 overflow-hidden rounded-full bg-slate-100"><div className={`h-full ${b.bar}`} style={{ width: `${l.score}%` }} /></div>
+      <span className={`text-[12px] font-medium ${b.text}`}>{l.priority_band}</span>
+    </div>
+  )
+}
+
+function Nav({ view, setView }: { view: string; setView: (v: 'leads' | 'runs') => void }) {
+  const item = (id: 'leads' | 'runs', icon: React.ReactNode, text: string) => (
+    <button onClick={() => setView(id)} className={`flex h-8 w-full items-center gap-2.5 rounded-md px-2.5 text-[13px] font-medium ${view === id ? 'bg-white text-ink shadow-xs ring-1 ring-line' : 'text-slate-600 hover:bg-white/60'}`}>{icon}{text}</button>
+  )
+  return (
+    <aside className="fixed inset-y-0 left-0 hidden w-56 flex-col border-r border-line bg-[#f1f3f6] p-3 lg:flex">
+      <div className="mb-5 flex items-center gap-2 px-2 pt-1">
+        <div className="grid h-7 w-7 place-items-center rounded-md bg-ink text-white"><Sparkles size={14} /></div>
+        <div className="leading-tight"><div className="text-[13px] font-semibold">Sanna Leads</div><div className="text-[11px] text-slate-500">Sales intelligence</div></div>
+      </div>
+      <nav className="space-y-1">{item('leads', <Users size={15} />, 'Leads')}{item('runs', <History size={15} />, 'Discovery runs')}</nav>
+      <div className="mt-auto rounded-md border border-line bg-white p-3 text-[11px] leading-relaxed text-slate-500">Public business data only. Emails are drafted for review and never sent automatically.</div>
+    </aside>
+  )
+}
+
+function RunsView() {
+  const [runs, setRuns] = useState<Run[] | null>(null)
+  useEffect(() => { api.runs().then(setRuns) }, [])
+  return (
+    <div className="overflow-hidden rounded-lg border border-line bg-white shadow-xs">
+      <table className="w-full text-[13px]">
+        <thead className="border-b border-line bg-slate-50/70 text-left text-[11px] font-medium uppercase tracking-wider text-slate-500">
+          <tr><th className="px-4 py-2.5">Started</th><th>Industry</th><th>Source</th><th className="text-right">Fetched</th><th className="text-right">Saved</th><th className="text-right">Duplicates</th><th className="text-right">Failed</th><th className="px-4">Status</th></tr>
+        </thead>
+        <tbody className="divide-y divide-line">
+          {runs?.map(r => (
+            <tr key={r.run_id}><td className="tnum px-4 py-3 text-slate-600">{new Date(r.started_at + 'Z').toLocaleString()}</td><td>{r.industry}</td><td className="text-slate-600">{r.source_name}</td>
+              <td className="tnum text-right">{r.fetched}</td><td className="tnum text-right font-medium">{r.saved}</td><td className="tnum text-right">{r.duplicates}</td><td className="tnum text-right">{r.failed}</td>
+              <td className="px-4"><span className={`inline-flex items-center gap-1.5 text-[12px] font-medium ${r.status === 'completed' ? 'text-emerald-700' : 'text-rose-700'}`}><span className={`h-1.5 w-1.5 rounded-full ${r.status === 'completed' ? 'bg-emerald-500' : 'bg-rose-500'}`} />{label(r.status)}</span></td></tr>
+          ))}
+          {runs?.length === 0 && <tr><td colSpan={8} className="py-16 text-center text-slate-500">No runs yet.</td></tr>}
+        </tbody>
+      </table>
     </div>
   )
 }
 
 export default function App() {
+  const [view, setView] = useState<'leads' | 'runs'>('leads')
   const [leads, setLeads] = useState<Lead[]>([])
   const [q, setQ] = useState('')
   const [status, setStatus] = useState('')
+  const [priority, setPriority] = useState('')
   const [open, setOpen] = useState(false)
   const [toast, setToast] = useState('')
   const [loading, setLoading] = useState(true)
   const [selected, setSelected] = useState<Lead | null>(null)
-  const [priority, setPriority] = useState('')
   const [batch, setBatch] = useState(false)
   const [sum, setSum] = useState<Summary | null>(null)
-  useEffect(() => { api.summary().then(setSum).catch(() => {}) }, [leads, toast])
 
   const load = useCallback(() => {
     setLoading(true)
     api.leads({ ...(q && { q }), ...(status && { status }), ...(priority && { priority }) }).then(setLeads).finally(() => setLoading(false))
   }, [q, status, priority])
   useEffect(() => { const t = setTimeout(load, 200); return () => clearTimeout(t) }, [load])
+  useEffect(() => { api.summary().then(setSum).catch(() => {}) }, [leads])
 
-  const stats = useMemo(() => ({
-    total: leads.length,
-    hot: leads.filter(l => l.priority_band === 'Hot').length,
-    contact: leads.filter(l => l.public_business_email || l.public_business_phone).length,
-    site: leads.filter(l => l.domain).length,
-  }), [leads])
-
+  const say = (m: string) => { setToast(m); setTimeout(() => setToast(''), 4000) }
   const update = (u: Lead) => { setLeads(ls => ls.map(x => x.lead_id === u.lead_id ? u : x)); setSelected(u) }
   const runBatch = async () => {
     setBatch(true)
-    try { const r = await api.researchBatch(); const s = await api.scoreBatch(); setToast(`Researched ${r.ok}/${r.attempted} · scored ${s.scored}`); load() }
-    catch (e) { setToast((e as Error).message) } finally { setBatch(false); setTimeout(() => setToast(''), 4000) }
+    try { const r = await api.researchBatch(); const s = await api.scoreBatch(); say(`Researched ${r.ok} of ${r.attempted} · scored ${s.scored}`); load() }
+    catch (e) { say((e as Error).message) } finally { setBatch(false) }
   }
   const setLeadStatus = (l: Lead, record_status: string) =>
     api.patch(l.lead_id, { record_status }).then(u => setLeads(ls => ls.map(x => x.lead_id === u.lead_id ? u : x)))
+  const filtered = !!(q || status || priority)
+  const pending = useMemo(() => leads.filter(l => l.record_status === 'new').length, [leads])
 
   return (
     <div className="min-h-screen">
-      <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/80 backdrop-blur">
-        <div className="mx-auto max-w-7xl px-6 h-14 flex items-center justify-between">
-          <div className="flex items-center gap-2 font-semibold"><span className="h-7 w-7 rounded-lg bg-indigo-600 text-white grid place-items-center"><Sparkles size={15} /></span>Sanna Leads</div>
+      <Nav view={view} setView={setView} />
+      <div className="lg:pl-56">
+        <header className="flex items-end justify-between px-8 pb-5 pt-7">
+          <div>
+            <h1 className="text-[20px] font-semibold tracking-tight">{view === 'leads' ? 'Leads' : 'Discovery runs'}</h1>
+            <p className="mt-1 text-[13px] text-slate-500">{view === 'leads' ? 'Bengaluru businesses ranked by fit for Sanna’s services, with evidence for every score.' : 'History of lead-discovery batches, with counts and failures.'}</p>
+          </div>
           <div className="flex items-center gap-2">
-          <button onClick={runBatch} disabled={batch} className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium hover:bg-slate-50 disabled:opacity-60">{batch ? <Loader2 size={15} className="animate-spin" /> : <FlaskConical size={15} />}Research &amp; score new</button>
-          <a href="/api/export?format=xlsx" className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium hover:bg-slate-50"><Download size={15} />XLSX</a>
-          <a href="/api/export?format=csv" className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium hover:bg-slate-50"><Download size={15} />CSV</a>
-          <button onClick={() => setOpen(true)} className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 py-2 text-sm font-medium text-white hover:bg-indigo-700"><Plus size={16} />New discovery run</button>
+            {view === 'leads' && <>
+              <button onClick={runBatch} disabled={batch || pending === 0} className={btn} title="Research and score all new leads">{batch ? <Loader2 size={14} className="animate-spin" /> : <FlaskConical size={14} />}Research &amp; score{pending > 0 && <span className="tnum rounded bg-slate-100 px-1.5 text-[11px] text-slate-600">{pending}</span>}</button>
+              <a href="/api/export?format=xlsx" className={btn}><Download size={14} />Export</a>
+            </>}
+            <button onClick={() => setOpen(true)} className="inline-flex h-8 items-center gap-1.5 rounded-md bg-ink px-3 text-[13px] font-medium text-white hover:bg-slate-800"><Plus size={14} />New discovery</button>
           </div>
-        </div>
-      </header>
-      <main className="mx-auto max-w-7xl px-6 py-6 space-y-5">
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-          <Kpi icon={<Users size={18} />} label="Total leads" value={stats.total} />
-          <Kpi icon={<Flame size={18} />} label="Hot prospects" value={stats.hot} />
-          <Kpi icon={<Mail size={18} />} label="With public contact" value={stats.contact} />
-          <Kpi icon={<Globe size={18} />} label="With website" value={stats.site} />
-        </div>
-        {sum && <p className="rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-xs text-slate-600">
-          <b className="text-slate-900">Today</b> · {sum.today.runs} runs · {sum.today.fetched} fetched · {sum.today.saved} saved · {sum.today.duplicates} duplicates · {sum.today.failed} failed · est. API cost ₹{sum.today.est_cost_inr.toFixed(0)}
-          <span className="mx-2 text-slate-300">|</span>{sum.researched} researched · {sum.qualified} scored · {sum.drafts} drafts · {sum.failed_research} research failures</p>}
-        <div className="flex gap-3">
-          <div className="relative flex-1 max-w-sm">
-            <Search size={16} className="absolute left-3 top-2.5 text-slate-400" />
-            <input value={q} onChange={e => setQ(e.target.value)} placeholder="Search company or domain" className="w-full rounded-lg border border-slate-300 bg-white pl-9 pr-3 py-2 text-sm outline-none focus:ring-2 focus:ring-indigo-500" />
-          </div>
-          <select value={priority} onChange={e => setPriority(e.target.value)} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm">
-            <option value="">All priorities</option><option>Hot</option><option>Warm</option><option>Cold</option>
-          </select>
-          <select value={status} onChange={e => setStatus(e.target.value)} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm">
-            <option value="">All statuses</option>{STATUSES.map(s => <option key={s} value={s}>{s}</option>)}
-          </select>
-        </div>
-        <div className="rounded-xl border border-slate-200 bg-white overflow-hidden">
-          <table className="w-full text-sm">
-            <thead className="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
-              <tr><th className="px-4 py-3">Company</th><th>Industry</th><th>Contact</th><th>Score</th><th>Status</th><th>Source</th></tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {loading && Array.from({ length: 5 }).map((_, i) => <tr key={i}><td colSpan={6} className="px-4 py-4"><div className="h-4 rounded bg-slate-100 animate-pulse" /></td></tr>)}
-              {!loading && leads.map(l => (
-                <tr key={l.lead_id} onClick={() => setSelected(l)} className="hover:bg-slate-50/70 cursor-pointer">
-                  <td className="px-4 py-3"><div className="font-medium">{l.company_name}</div>
-                    <div className="font-mono text-xs text-slate-500">{l.domain ?? 'no website listed'}</div></td>
-                  <td className="text-slate-600">{l.industry}</td>
-                  <td className="text-xs text-slate-600">{l.public_business_phone || l.public_business_email || <span className="text-slate-400">not checked</span>}</td>
-                  <td>{l.priority_band ? <span className={`rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset ${band[l.priority_band]}`}>{l.priority_band} · {l.score}</span> : <span className="text-xs text-slate-400">Not scored</span>}</td>
-                  <td onClick={e => e.stopPropagation()}><select value={l.record_status} onChange={e => setLeadStatus(l, e.target.value)} className="rounded-md border border-slate-200 bg-transparent px-2 py-1 text-xs">{STATUSES.map(s => <option key={s}>{s}</option>)}</select></td>
-                  <td onClick={e => e.stopPropagation()}><a href={l.source_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-xs text-indigo-600 hover:underline">{l.source_name}<ExternalLink size={12} /></a></td>
-                </tr>
-              ))}
-              {!loading && leads.length === 0 && <tr><td colSpan={6} className="px-4 py-16 text-center text-slate-500">No leads yet. Start a discovery run to find Bengaluru businesses.</td></tr>}
-            </tbody>
-          </table>
-        </div>
-      </main>
-      <DiscoveryDrawer open={open} onClose={() => setOpen(false)} onDone={m => { setToast(m); load(); setTimeout(() => setToast(''), 4000) }} />
+        </header>
+
+        <main className="space-y-4 px-8 pb-12">
+          {view === 'runs' ? <RunsView /> : <>
+            <div className="grid grid-cols-2 divide-x divide-line overflow-hidden rounded-lg border border-line bg-white shadow-xs lg:grid-cols-4">
+              <Stat label="Total leads" value={sum?.total ?? '–'} hint={sum ? `${sum.today.saved} added today` : undefined} />
+              <Stat label="Hot prospects" value={sum?.hot ?? '–'} hint={sum ? `${sum.warm} warm · ${sum.cold} cold` : undefined} />
+              <Stat label="Public contact found" value={sum?.with_contact ?? '–'} hint={sum && sum.total ? `${Math.round((sum.with_contact / sum.total) * 100)}% coverage` : undefined} />
+              <Stat label="Drafts for review" value={sum?.drafts ?? '–'} hint={sum ? `${sum.qualified} scored` : undefined} />
+            </div>
+
+            <div className="flex items-center gap-2">
+              <div className="relative">
+                <Search size={14} className="absolute left-2.5 top-2.5 text-slate-400" />
+                <input value={q} onChange={e => setQ(e.target.value)} placeholder="Search company or domain" className={`${field} w-72 pl-8`} />
+              </div>
+              <select value={priority} onChange={e => setPriority(e.target.value)} className={field}><option value="">Priority: all</option><option>Hot</option><option>Warm</option><option>Cold</option></select>
+              <select value={status} onChange={e => setStatus(e.target.value)} className={field}><option value="">Status: all</option>{STATUSES.map(s => <option key={s} value={s}>{label(s)}</option>)}</select>
+              {filtered && <button onClick={() => { setQ(''); setStatus(''); setPriority('') }} className="inline-flex h-8 items-center gap-1 px-2 text-[13px] text-slate-500 hover:text-ink"><X size={13} />Clear</button>}
+              <span className="tnum ml-auto text-[12px] text-slate-500">{leads.length} {leads.length === 1 ? 'lead' : 'leads'}</span>
+            </div>
+
+            <div className="overflow-hidden rounded-lg border border-line bg-white shadow-xs">
+              <table className="w-full text-[13px]">
+                <thead className="border-b border-line bg-slate-50/70 text-left text-[11px] font-medium uppercase tracking-wider text-slate-500">
+                  <tr><th className="px-4 py-2.5">Company</th><th>Recommended service</th><th>Contact</th><th>Score</th><th>Status</th><th className="w-8" /></tr>
+                </thead>
+                <tbody className="divide-y divide-line">
+                  {loading && leads.length === 0 && Array.from({ length: 6 }).map((_, i) => <tr key={i}><td colSpan={6} className="px-4 py-3.5"><div className="h-8 animate-pulse rounded bg-slate-100" /></td></tr>)}
+                  {leads.map(l => (
+                    <tr key={l.lead_id} onClick={() => setSelected(l)} className="group cursor-pointer hover:bg-slate-50">
+                      <td className="px-4 py-2.5"><div className="flex items-center gap-3"><Initials name={l.company_name} />
+                        <div className="min-w-0"><div className="truncate font-medium">{l.company_name}</div><div className="truncate text-[12px] text-slate-500">{l.domain ?? 'No website listed'} · {l.industry}</div></div></div></td>
+                      <td className="max-w-[220px] truncate text-slate-600">{l.recommended_sanna_service ?? <span className="text-slate-400">Not assessed</span>}</td>
+                      <td className="max-w-[200px] truncate text-slate-600">{l.public_business_email || l.public_business_phone || <span className="text-slate-400">{l.last_checked_at ? 'None found' : 'Not checked'}</span>}</td>
+                      <td><ScoreCell l={l} /></td>
+                      <td onClick={e => e.stopPropagation()}>
+                        <div className="relative inline-flex items-center"><span className={`pointer-events-none absolute left-2 h-1.5 w-1.5 rounded-full ${STATUS_DOT[l.record_status] ?? 'bg-slate-400'}`} />
+                          <select value={l.record_status} onChange={e => setLeadStatus(l, e.target.value)} className="h-7 cursor-pointer appearance-none rounded-md border border-transparent bg-transparent pl-5 pr-2 text-[12px] font-medium text-slate-700 hover:border-line hover:bg-white">{STATUSES.map(s => <option key={s} value={s}>{label(s)}</option>)}</select></div></td>
+                      <td className="pr-3 text-slate-300 group-hover:text-slate-500"><ChevronRight size={16} /></td>
+                    </tr>
+                  ))}
+                  {!loading && leads.length === 0 && (
+                    <tr><td colSpan={6} className="py-20 text-center">
+                      <div className="mx-auto mb-3 grid h-10 w-10 place-items-center rounded-full bg-slate-100 text-slate-400"><Users size={18} /></div>
+                      <div className="font-medium">{filtered ? 'No leads match your filters' : 'No leads yet'}</div>
+                      <p className="mt-1 text-slate-500">{filtered ? 'Try clearing a filter.' : 'Start a discovery run to find Bengaluru businesses.'}</p></td></tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </>}
+        </main>
+      </div>
+      <DiscoveryDrawer open={open} onClose={() => setOpen(false)} onDone={m => { say(m); load() }} />
       <LeadDrawer lead={selected} onClose={() => setSelected(null)} onChange={update} />
-      {toast && <div className="fixed bottom-6 left-1/2 -translate-x-1/2 rounded-lg bg-slate-900 px-4 py-2.5 text-sm text-white shadow-lg">{toast}</div>}
+      {toast && <div className="fixed bottom-6 left-1/2 z-50 flex -translate-x-1/2 items-center gap-2 rounded-md bg-ink px-4 py-2.5 text-[13px] text-white shadow-lg"><CircleAlert size={14} className="text-slate-300" />{toast}</div>}
     </div>
   )
 }

@@ -42,7 +42,7 @@ export default function LeadDrawer({ lead, onClose, onChange }: { lead: Lead | n
             </div>
             {err && <p className="mt-3 text-sm text-rose-600 bg-rose-50 rounded-lg p-2.5">{err}</p>}
             <div className="flex gap-6 mt-4 -mb-3">
-              {tabs.map(t => <button key={t} onClick={() => setTab(t)} className={`pb-3 text-sm font-medium border-b-2 ${tab === t ? 'border-indigo-600 text-indigo-600' : 'border-transparent text-slate-500 hover:text-slate-800'}`}>{t}</button>)}
+              {tabs.map(t => <button key={t} onClick={() => setTab(t)} className={`pb-3 text-sm font-medium border-b-2 ${tab === t ? 'border-ink text-ink' : 'border-transparent text-slate-500 hover:text-slate-800'}`}>{t}</button>)}
             </div>
           </div>
           <div className="flex-1 overflow-y-auto p-6 space-y-5 text-sm">
@@ -63,10 +63,10 @@ export default function LeadDrawer({ lead, onClose, onChange }: { lead: Lead | n
             </>}
             {tab === 'Score' && (lead.score == null ? <p className="text-slate-500">Not scored yet. Research the lead, then score it.</p> : <>
               <div className="flex items-baseline gap-3"><span className="text-4xl font-semibold">{lead.score}</span><span className="text-slate-500">/ 100 · {lead.priority_band}{lead.score_overridden_by_human && ' (human override)'}</span></div>
-              <p className="rounded-lg bg-indigo-50 text-indigo-800 px-3 py-2">Recommended service: <b>{lead.recommended_sanna_service}</b></p>
+              <p className="rounded-md bg-slate-50 ring-1 ring-line text-slate-800 px-3 py-2">Recommended service: <b>{lead.recommended_sanna_service}</b></p>
               {lead.score_reasons.map((r, i) => <div key={i}>
                 <div className="flex justify-between"><span className="font-medium">{r.criterion}</span><span className="font-mono text-xs">{r.points}/{r.max}</span></div>
-                <div className="h-1.5 mt-1 rounded bg-slate-100"><div className="h-full rounded bg-indigo-500" style={{ width: `${(r.points / r.max) * 100}%` }} /></div>
+                <div className="h-1.5 mt-1 rounded bg-slate-100"><div className="h-full rounded bg-ink" style={{ width: `${(r.points / r.max) * 100}%` }} /></div>
                 <p className="text-xs text-slate-500 mt-1">{r.why}</p></div>)}
               <button onClick={() => { const v = prompt('Override score (0-100):', String(lead.score)); if (v === null) return; const why = prompt('Reason for override:') ?? ''; run('o', () => api.override(lead.lead_id, +v, why)) }} className="text-sm text-indigo-600 hover:underline">Override score…</button>
             </>)}
@@ -75,7 +75,7 @@ export default function LeadDrawer({ lead, onClose, onChange }: { lead: Lead | n
               <textarea value={body} onChange={e => setBody(e.target.value)} rows={14} className="w-full rounded-lg border border-slate-300 px-3 py-2 leading-relaxed" />
               <div className="flex items-center gap-3">
                 <button onClick={() => { navigator.clipboard.writeText(`Subject: ${subject}\n\n${body}`); setCopied(true); setTimeout(() => setCopied(false), 1500) }} className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 px-3 py-1.5 font-medium hover:bg-slate-50">{copied ? <Check size={14} /> : <Copy size={14} />}{copied ? 'Copied' : 'Copy'}</button>
-                <button onClick={() => run('sv', () => api.patch(lead.lead_id, { outreach_subject: subject, outreach_body: body } as Partial<Lead>))} className="rounded-lg bg-indigo-600 px-3 py-1.5 font-medium text-white hover:bg-indigo-700">Save edits</button>
+                <button onClick={() => run('sv', () => api.patch(lead.lead_id, { outreach_subject: subject, outreach_body: body } as Partial<Lead>))} className="rounded-md bg-ink px-3 py-1.5 font-medium text-white hover:bg-slate-800">Save edits</button>
                 <select value={lead.outreach_status} onChange={e => run('st', () => api.patch(lead.lead_id, { outreach_status: e.target.value }))} className="ml-auto rounded-md border border-slate-200 px-2 py-1.5">{STAGE.map(s => <option key={s} value={s}>{s.replace(/_/g, ' ')}</option>)}</select>
               </div>
             </>)}
