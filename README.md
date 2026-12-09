@@ -16,3 +16,11 @@ Copy `.env.example` to `.env` for configuration. Never commit secrets.
 ## Status
 - [x] Day 1: schema, OpenStreetMap discovery agent, dedup, dashboard shell + discovery drawer
 - [ ] Research, scoring, outreach agents, export, run reports
+
+## Always-on (macOS)
+The backend serves the built dashboard on one port. After `cd frontend && npm run build`, install the service:
+```bash
+cp deploy/com.sanna.leads.plist ~/Library/LaunchAgents/ && launchctl load ~/Library/LaunchAgents/com.sanna.leads.plist
+```
+Dashboard: http://127.0.0.1:8000 · restarts automatically on crash and at login · logs in `logs/server.log`.
+Stop: `launchctl unload ~/Library/LaunchAgents/com.sanna.leads.plist`.

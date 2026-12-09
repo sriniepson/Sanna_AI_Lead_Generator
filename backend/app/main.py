@@ -17,3 +17,13 @@ app.include_router(reports.router)
 @app.get("/api/health")
 def health():
     return {"ok": True}
+
+
+# Serve the built dashboard (frontend/dist) from the same port when present
+from pathlib import Path
+
+from fastapi.staticfiles import StaticFiles
+
+_dist = Path(__file__).resolve().parents[2] / "frontend" / "dist"
+if _dist.exists():
+    app.mount("/", StaticFiles(directory=_dist, html=True), name="ui")
