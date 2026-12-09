@@ -5,7 +5,10 @@ import os
 
 import httpx
 
+from sqlalchemy.orm import Session
+
 from ..models import Lead
+from ..services.spend_guard import can_spend, record_usage
 
 PITCH = {
     "no_website": "I noticed {c} doesn't appear to have a website listed publicly, which can make it harder for new customers in Bengaluru to find and trust you.",
@@ -48,10 +51,15 @@ def _gemini_draft(lead: Lead, key: str) -> tuple[str, str] | None:
         return None
 
 
-def draft_outreach(lead: Lead) -> Lead:
+def draft_outreach(lead: Lead, db: Session | None = None) -> Lead:
     if lead.score is None:
         raise ValueError("Lead must be scored before drafting")
     key = os.getenv("GEMINI_API_KEY")
-    subject, body = (key and _gemini_draft(lead, key)) or template_draft(lead)
+    allowed = True if db is None else can_spend(db)
+    used_gemini = bool(key and allowed)
+    res = _gemini_draft(lead, key) if used_gemini else None
+    if res and db is not None:
+        record_usage(db, provider="gemini-2.0-flash", operation="outreach_draft", units=1, cost_inr=0.05)
+    subject, body = res or template_draft(lead)
     lead.outreach_subject, lead.outreach_body, lead.outreach_status = subject, body, "draft_ready"
     return lead

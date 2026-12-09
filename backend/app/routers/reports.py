@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from ..database import get_db
 from ..models import DiscoveryRun, Lead
 from ..services.exporter import to_csv, to_xlsx
+from ..services.spend_guard import spend_totals
 
 router = APIRouter(prefix="/api", tags=["reports"])
 
@@ -37,6 +38,7 @@ def summary(db: Session = Depends(get_db)):
         "hot": count(Lead.priority_band == "Hot"), "warm": count(Lead.priority_band == "Warm"), "cold": count(Lead.priority_band == "Cold"),
         "with_contact": count(Lead.public_business_email.is_not(None) | Lead.public_business_phone.is_not(None)),
         "drafts": count(Lead.outreach_status != "not_drafted"),
+        "spend": spend_totals(db),
         "today": {"runs": len(runs), "fetched": sum(r.fetched for r in runs), "saved": sum(r.saved for r in runs),
                   "duplicates": sum(r.duplicates for r in runs), "failed": sum(r.failed for r in runs),
                   "est_cost_inr": sum(r.est_cost_inr for r in runs)},

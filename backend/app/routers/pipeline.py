@@ -67,11 +67,27 @@ def override_score(lead_id: str, body: dict, db: Session = Depends(get_db)):
 def draft_one(lead_id: str, db: Session = Depends(get_db)):
     lead = _get(db, lead_id)
     try:
-        draft_outreach(lead)
+        draft_outreach(lead, db=db)
     except ValueError as e:
         raise HTTPException(409, str(e))
     db.commit()
     return lead
+
+
+@router.post("/draft/batch")
+def draft_batch(limit: int = 20, db: Session = Depends(get_db)):
+    leads = db.scalars(
+        select(Lead)
+        .where(Lead.score.is_not(None), Lead.outreach_status == "not_drafted")
+        .order_by(Lead.score.desc())
+        .limit(limit)
+    ).all()
+    drafted = 0
+    for l in leads:
+        draft_outreach(l, db=db)
+        drafted += 1
+    db.commit()
+    return {"drafted": drafted}
 
 
 @router.post("/score/batch")
