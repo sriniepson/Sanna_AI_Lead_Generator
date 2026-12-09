@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Plus, Search, ExternalLink, Sparkles, Users, Flame, Mail, Globe, Download, Loader2, FlaskConical } from 'lucide-react'
-import { api, type Lead } from './api'
+import { api, type Lead, type Summary } from './api'
 import DiscoveryDrawer from './DiscoveryDrawer'
 import LeadDrawer from './LeadDrawer'
 
@@ -30,6 +30,8 @@ export default function App() {
   const [selected, setSelected] = useState<Lead | null>(null)
   const [priority, setPriority] = useState('')
   const [batch, setBatch] = useState(false)
+  const [sum, setSum] = useState<Summary | null>(null)
+  useEffect(() => { api.summary().then(setSum).catch(() => {}) }, [leads, toast])
 
   const load = useCallback(() => {
     setLoading(true)
@@ -73,6 +75,9 @@ export default function App() {
           <Kpi icon={<Mail size={18} />} label="With public contact" value={stats.contact} />
           <Kpi icon={<Globe size={18} />} label="With website" value={stats.site} />
         </div>
+        {sum && <p className="rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-xs text-slate-600">
+          <b className="text-slate-900">Today</b> · {sum.today.runs} runs · {sum.today.fetched} fetched · {sum.today.saved} saved · {sum.today.duplicates} duplicates · {sum.today.failed} failed · est. API cost ₹{sum.today.est_cost_inr.toFixed(0)}
+          <span className="mx-2 text-slate-300">|</span>{sum.researched} researched · {sum.qualified} scored · {sum.drafts} drafts · {sum.failed_research} research failures</p>}
         <div className="flex gap-3">
           <div className="relative flex-1 max-w-sm">
             <Search size={16} className="absolute left-3 top-2.5 text-slate-400" />
