@@ -15,7 +15,7 @@ INDUSTRY_FIT = {
     "Fitness & Wellness": (23, "Website, booking & digital marketing"),
     "Automotive": (22, "Website & digital marketing"),
 }
-GAP_POINTS = {"no_website": 25, "fetch_failed": 18, "no_https": 6, "no_mobile_viewport": 8,
+GAP_POINTS = {"no_website": 25, "fetch_failed": 6, "no_https": 6, "no_mobile_viewport": 8,
               "no_meta_description": 5, "thin_content": 5, "no_contact_path": 6}
 SERVICE_BY_SIGNAL = {"no_website": "Website design & development", "no_mobile_viewport": "Website redesign (mobile-first)",
                      "no_meta_description": "SEO/GEO", "thin_content": "SEO/GEO & content", "no_contact_path": "Website & CRM lead capture"}

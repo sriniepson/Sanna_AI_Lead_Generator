@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Plus, Search, ExternalLink, Sparkles, Users, Flame, Mail, Globe } from 'lucide-react'
+import { Plus, Search, ExternalLink, Sparkles, Users, Flame, Mail, Globe, Download, Loader2, FlaskConical } from 'lucide-react'
 import { api, type Lead } from './api'
 import DiscoveryDrawer from './DiscoveryDrawer'
+import LeadDrawer from './LeadDrawer'
 
-const STATUSES = ['new', 'reviewing', 'contacted', 'qualified', 'rejected']
+const STATUSES = ['new', 'researched', 'research_failed', 'qualified', 'contacted', 'rejected']
 const band: Record<string, string> = {
   Hot: 'bg-emerald-50 text-emerald-700 ring-emerald-600/20',
   Warm: 'bg-amber-50 text-amber-700 ring-amber-600/20',
@@ -26,11 +27,14 @@ export default function App() {
   const [open, setOpen] = useState(false)
   const [toast, setToast] = useState('')
   const [loading, setLoading] = useState(true)
+  const [selected, setSelected] = useState<Lead | null>(null)
+  const [priority, setPriority] = useState('')
+  const [batch, setBatch] = useState(false)
 
   const load = useCallback(() => {
     setLoading(true)
-    api.leads({ ...(q && { q }), ...(status && { status }) }).then(setLeads).finally(() => setLoading(false))
-  }, [q, status])
+    api.leads({ ...(q && { q }), ...(status && { status }), ...(priority && { priority }) }).then(setLeads).finally(() => setLoading(false))
+  }, [q, status, priority])
   useEffect(() => { const t = setTimeout(load, 200); return () => clearTimeout(t) }, [load])
 
   const stats = useMemo(() => ({
@@ -40,6 +44,12 @@ export default function App() {
     site: leads.filter(l => l.domain).length,
   }), [leads])
 
+  const update = (u: Lead) => { setLeads(ls => ls.map(x => x.lead_id === u.lead_id ? u : x)); setSelected(u) }
+  const runBatch = async () => {
+    setBatch(true)
+    try { const r = await api.researchBatch(); const s = await api.scoreBatch(); setToast(`Researched ${r.ok}/${r.attempted} · scored ${s.scored}`); load() }
+    catch (e) { setToast((e as Error).message) } finally { setBatch(false); setTimeout(() => setToast(''), 4000) }
+  }
   const setLeadStatus = (l: Lead, record_status: string) =>
     api.patch(l.lead_id, { record_status }).then(u => setLeads(ls => ls.map(x => x.lead_id === u.lead_id ? u : x)))
 
@@ -48,7 +58,12 @@ export default function App() {
       <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/80 backdrop-blur">
         <div className="mx-auto max-w-7xl px-6 h-14 flex items-center justify-between">
           <div className="flex items-center gap-2 font-semibold"><span className="h-7 w-7 rounded-lg bg-indigo-600 text-white grid place-items-center"><Sparkles size={15} /></span>Sanna Leads</div>
+          <div className="flex items-center gap-2">
+          <button onClick={runBatch} disabled={batch} className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium hover:bg-slate-50 disabled:opacity-60">{batch ? <Loader2 size={15} className="animate-spin" /> : <FlaskConical size={15} />}Research &amp; score new</button>
+          <a href="/api/export?format=xlsx" className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium hover:bg-slate-50"><Download size={15} />XLSX</a>
+          <a href="/api/export?format=csv" className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium hover:bg-slate-50"><Download size={15} />CSV</a>
           <button onClick={() => setOpen(true)} className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 py-2 text-sm font-medium text-white hover:bg-indigo-700"><Plus size={16} />New discovery run</button>
+          </div>
         </div>
       </header>
       <main className="mx-auto max-w-7xl px-6 py-6 space-y-5">
@@ -63,6 +78,9 @@ export default function App() {
             <Search size={16} className="absolute left-3 top-2.5 text-slate-400" />
             <input value={q} onChange={e => setQ(e.target.value)} placeholder="Search company or domain" className="w-full rounded-lg border border-slate-300 bg-white pl-9 pr-3 py-2 text-sm outline-none focus:ring-2 focus:ring-indigo-500" />
           </div>
+          <select value={priority} onChange={e => setPriority(e.target.value)} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm">
+            <option value="">All priorities</option><option>Hot</option><option>Warm</option><option>Cold</option>
+          </select>
           <select value={status} onChange={e => setStatus(e.target.value)} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm">
             <option value="">All statuses</option>{STATUSES.map(s => <option key={s} value={s}>{s}</option>)}
           </select>
@@ -75,14 +93,14 @@ export default function App() {
             <tbody className="divide-y divide-slate-100">
               {loading && Array.from({ length: 5 }).map((_, i) => <tr key={i}><td colSpan={6} className="px-4 py-4"><div className="h-4 rounded bg-slate-100 animate-pulse" /></td></tr>)}
               {!loading && leads.map(l => (
-                <tr key={l.lead_id} className="hover:bg-slate-50/70">
+                <tr key={l.lead_id} onClick={() => setSelected(l)} className="hover:bg-slate-50/70 cursor-pointer">
                   <td className="px-4 py-3"><div className="font-medium">{l.company_name}</div>
                     <div className="font-mono text-xs text-slate-500">{l.domain ?? 'no website listed'}</div></td>
                   <td className="text-slate-600">{l.industry}</td>
                   <td className="text-xs text-slate-600">{l.public_business_phone || l.public_business_email || <span className="text-slate-400">not checked</span>}</td>
                   <td>{l.priority_band ? <span className={`rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset ${band[l.priority_band]}`}>{l.priority_band} · {l.score}</span> : <span className="text-xs text-slate-400">Not scored</span>}</td>
-                  <td><select value={l.record_status} onChange={e => setLeadStatus(l, e.target.value)} className="rounded-md border border-slate-200 bg-transparent px-2 py-1 text-xs">{STATUSES.map(s => <option key={s}>{s}</option>)}</select></td>
-                  <td><a href={l.source_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-xs text-indigo-600 hover:underline">{l.source_name}<ExternalLink size={12} /></a></td>
+                  <td onClick={e => e.stopPropagation()}><select value={l.record_status} onChange={e => setLeadStatus(l, e.target.value)} className="rounded-md border border-slate-200 bg-transparent px-2 py-1 text-xs">{STATUSES.map(s => <option key={s}>{s}</option>)}</select></td>
+                  <td onClick={e => e.stopPropagation()}><a href={l.source_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-xs text-indigo-600 hover:underline">{l.source_name}<ExternalLink size={12} /></a></td>
                 </tr>
               ))}
               {!loading && leads.length === 0 && <tr><td colSpan={6} className="px-4 py-16 text-center text-slate-500">No leads yet. Start a discovery run to find Bengaluru businesses.</td></tr>}
@@ -91,6 +109,7 @@ export default function App() {
         </div>
       </main>
       <DiscoveryDrawer open={open} onClose={() => setOpen(false)} onDone={m => { setToast(m); load(); setTimeout(() => setToast(''), 4000) }} />
+      <LeadDrawer lead={selected} onClose={() => setSelected(null)} onChange={update} />
       {toast && <div className="fixed bottom-6 left-1/2 -translate-x-1/2 rounded-lg bg-slate-900 px-4 py-2.5 text-sm text-white shadow-lg">{toast}</div>}
     </div>
   )
