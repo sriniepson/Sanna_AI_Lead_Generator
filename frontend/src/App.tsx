@@ -63,16 +63,16 @@ function RunsView() {
   const [runs, setRuns] = useState<Run[] | null>(null)
   useEffect(() => { api.runs().then(setRuns) }, [])
   return (
-    <div className="overflow-hidden rounded-lg border border-line bg-white shadow-xs">
-      <table className="w-full text-[13px]">
-        <thead className="border-b border-line bg-slate-50/70 text-left text-[11px] font-medium uppercase tracking-wider text-slate-500">
-          <tr><th className="px-4 py-2.5">Started</th><th>Industry</th><th>Source</th><th className="text-right">Fetched</th><th className="text-right">Saved</th><th className="text-right">Duplicates</th><th className="text-right">Failed</th><th className="px-4">Status</th></tr>
+    <div className="dt-wrap rounded-lg border border-line bg-white shadow-xs">
+      <table className="dt min-w-[860px] text-[13px]">
+        <thead className="border-b border-line bg-slate-50/70 text-[11px] font-medium uppercase tracking-wider text-slate-500">
+          <tr><th style={{ width: 190 }}>Started</th><th>Industry</th><th style={{ width: 130 }}>Source</th><th className="num" style={{ width: 90 }}>Fetched</th><th className="num" style={{ width: 90 }}>Saved</th><th className="num" style={{ width: 100 }}>Duplicates</th><th className="num" style={{ width: 80 }}>Failed</th><th style={{ width: 120 }}>Status</th></tr>
         </thead>
         <tbody className="divide-y divide-line">
           {runs?.map(r => (
-            <tr key={r.run_id}><td className="tnum px-4 py-3 text-slate-600">{new Date(r.started_at + 'Z').toLocaleString()}</td><td>{r.industry}</td><td className="text-slate-600">{r.source_name}</td>
-              <td className="tnum text-right">{r.fetched}</td><td className="tnum text-right font-medium">{r.saved}</td><td className="tnum text-right">{r.duplicates}</td><td className="tnum text-right">{r.failed}</td>
-              <td className="px-4"><span className={`inline-flex items-center gap-1.5 text-[12px] font-medium ${r.status === 'completed' ? 'text-emerald-700' : 'text-rose-700'}`}><span className={`h-1.5 w-1.5 rounded-full ${r.status === 'completed' ? 'bg-emerald-500' : 'bg-rose-500'}`} />{label(r.status)}</span></td></tr>
+            <tr key={r.run_id}><td className="tnum text-slate-600">{new Date(r.started_at + 'Z').toLocaleString()}</td><td>{r.industry}</td><td className="text-slate-600">{r.source_name}</td>
+              <td className="tnum num">{r.fetched}</td><td className="tnum num font-medium">{r.saved}</td><td className="tnum num">{r.duplicates}</td><td className="tnum num">{r.failed}</td>
+              <td><span className={`inline-flex items-center gap-1.5 text-[12px] font-medium ${r.status === 'completed' ? 'text-emerald-700' : 'text-rose-700'}`}><span className={`h-1.5 w-1.5 rounded-full ${r.status === 'completed' ? 'bg-emerald-500' : 'bg-rose-500'}`} />{label(r.status)}</span></td></tr>
           ))}
           {runs?.length === 0 && <tr><td colSpan={8} className="py-16 text-center text-slate-500">No runs yet.</td></tr>}
         </tbody>
@@ -151,24 +151,25 @@ export default function App() {
               <span className="tnum ml-auto text-[12px] text-slate-500">{leads.length} {leads.length === 1 ? 'lead' : 'leads'}</span>
             </div>
 
-            <div className="overflow-hidden rounded-lg border border-line bg-white shadow-xs">
-              <table className="w-full text-[13px]">
-                <thead className="border-b border-line bg-slate-50/70 text-left text-[11px] font-medium uppercase tracking-wider text-slate-500">
-                  <tr><th className="px-4 py-2.5">Company</th><th>Recommended service</th><th>Contact</th><th>Score</th><th>Status</th><th className="w-8" /></tr>
+            <div className="dt-wrap rounded-lg border border-line bg-white shadow-xs">
+              <table className="dt min-w-[900px] text-[13px]">
+                <colgroup><col /><col style={{ width: 210 }} /><col style={{ width: 190 }} /><col style={{ width: 190 }} /><col style={{ width: 150 }} /><col style={{ width: 40 }} /></colgroup>
+                <thead className="border-b border-line bg-slate-50/70 text-[11px] font-medium uppercase tracking-wider text-slate-500">
+                  <tr><th>Company</th><th>Recommended service</th><th>Contact</th><th>Score</th><th>Status</th><th /></tr>
                 </thead>
                 <tbody className="divide-y divide-line">
-                  {loading && leads.length === 0 && Array.from({ length: 6 }).map((_, i) => <tr key={i}><td colSpan={6} className="px-4 py-3.5"><div className="h-8 animate-pulse rounded bg-slate-100" /></td></tr>)}
+                  {loading && leads.length === 0 && Array.from({ length: 6 }).map((_, i) => <tr key={i}><td colSpan={6}><div className="h-8 animate-pulse rounded bg-slate-100" /></td></tr>)}
                   {leads.map(l => (
                     <tr key={l.lead_id} onClick={() => setSelected(l)} className="group cursor-pointer hover:bg-slate-50">
-                      <td className="px-4 py-2.5"><div className="flex items-center gap-3"><Initials name={l.company_name} />
+                      <td><div className="flex items-center gap-3"><Initials name={l.company_name} />
                         <div className="min-w-0"><div className="truncate font-medium">{l.company_name}</div><div className="truncate text-[12px] text-slate-500">{l.domain ?? 'No website listed'} · {l.industry}</div></div></div></td>
-                      <td className="max-w-[220px] truncate text-slate-600">{l.recommended_sanna_service ?? <span className="text-slate-400">Not assessed</span>}</td>
-                      <td className="max-w-[200px] truncate text-slate-600">{l.public_business_email || l.public_business_phone || <span className="text-slate-400">{l.last_checked_at ? 'None found' : 'Not checked'}</span>}</td>
+                      <td className="truncate text-slate-600">{l.recommended_sanna_service ?? <span className="text-slate-400">Not assessed</span>}</td>
+                      <td className="truncate text-slate-600">{l.public_business_email || l.public_business_phone || <span className="text-slate-400">{l.last_checked_at ? 'None found' : 'Not checked'}</span>}</td>
                       <td><ScoreCell l={l} /></td>
-                      <td onClick={e => e.stopPropagation()}>
+                      <td onClick={e => e.stopPropagation()} className="!pl-2">
                         <div className="relative inline-flex items-center"><span className={`pointer-events-none absolute left-2 h-1.5 w-1.5 rounded-full ${STATUS_DOT[l.record_status] ?? 'bg-slate-400'}`} />
                           <select value={l.record_status} onChange={e => setLeadStatus(l, e.target.value)} className="h-7 cursor-pointer appearance-none rounded-md border border-transparent bg-transparent pl-5 pr-2 text-[12px] font-medium text-slate-700 hover:border-line hover:bg-white">{STATUSES.map(s => <option key={s} value={s}>{label(s)}</option>)}</select></div></td>
-                      <td className="pr-3 text-slate-300 group-hover:text-slate-500"><ChevronRight size={16} /></td>
+                      <td className="!pl-0 !pr-3 text-slate-300 group-hover:text-slate-500"><ChevronRight size={16} /></td>
                     </tr>
                   ))}
                   {!loading && leads.length === 0 && (
