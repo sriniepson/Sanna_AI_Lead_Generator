@@ -43,7 +43,7 @@ function ScoreCell({ l }: { l: Lead }) {
   )
 }
 
-function Nav({ view, setView }: { view: string; setView: (v: 'leads' | 'runs') => void }) {
+function Nav({ view, setView, sum }: { view: string; setView: (v: 'leads' | 'runs') => void; sum: Summary | null }) {
   const item = (id: 'leads' | 'runs', icon: React.ReactNode, text: string) => (
     <button onClick={() => setView(id)} className={`flex h-8 w-full items-center gap-2.5 rounded-md px-2.5 text-[13px] font-medium ${view === id ? 'bg-white text-ink shadow-xs ring-1 ring-line' : 'text-slate-600 hover:bg-white/60'}`}>{icon}{text}</button>
   )
@@ -54,7 +54,15 @@ function Nav({ view, setView }: { view: string; setView: (v: 'leads' | 'runs') =
         <div className="leading-tight"><div className="text-[13px] font-semibold">Sanna Leads</div><div className="text-[11px] text-slate-500">Sales intelligence</div></div>
       </div>
       <nav className="space-y-1">{item('leads', <Users size={15} />, 'Leads')}{item('runs', <History size={15} />, 'Discovery runs')}</nav>
-      <div className="mt-auto rounded-md border border-line bg-white p-3 text-[11px] leading-relaxed text-slate-500">Public business data only. Emails are drafted for review and never sent automatically.</div>
+      <div className="mt-auto space-y-2">
+        {sum?.spend && (
+          <div className="rounded-md border border-line bg-white px-3 py-2 text-[11px] text-slate-600">
+            <div className="flex justify-between font-medium"><span>Monthly spend</span><span className="tnum">₹{sum.spend.month_inr} / ₹{sum.spend.monthly_cap_inr}</span></div>
+            <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-slate-100"><div className="h-full bg-ink" style={{ width: `${Math.min(100, (sum.spend.month_inr / sum.spend.monthly_cap_inr) * 100)}%` }} /></div>
+          </div>
+        )}
+        <div className="rounded-md border border-line bg-white p-3 text-[11px] leading-relaxed text-slate-500">Public business data only. Emails are drafted for review and never sent automatically.</div>
+      </div>
     </aside>
   )
 }
@@ -115,7 +123,7 @@ export default function App() {
 
   return (
     <div className="min-h-screen">
-      <Nav view={view} setView={setView} />
+      <Nav view={view} setView={setView} sum={sum} />
       <div className="lg:pl-52">
         <header className="flex flex-wrap items-center justify-between gap-4 px-6 pb-5 pt-6">
           <div className="min-w-0">
@@ -125,7 +133,8 @@ export default function App() {
           <div className="flex shrink-0 items-center gap-2">
             {view === 'leads' && <>
               <button onClick={runBatch} disabled={batch || pending === 0} className={btn} title="Research and score all new leads">{batch ? <Loader2 size={14} className="animate-spin" /> : <FlaskConical size={14} />}Research &amp; score{pending > 0 && <span className="tnum rounded bg-slate-100 px-1.5 text-[11px] text-slate-600">{pending}</span>}</button>
-              <a href="/api/export?format=xlsx" className={btn}><Download size={14} />Export</a>
+              <a href="/api/export?format=xlsx" className={btn}><Download size={14} />XLSX</a>
+              <a href="/api/export?format=csv" className={btn}><Download size={14} />CSV</a>
             </>}
             <button onClick={() => setOpen(true)} className="inline-flex h-8 items-center gap-1.5 rounded-md bg-ink px-3 text-[13px] font-medium text-white hover:bg-slate-800"><Plus size={14} />New discovery</button>
           </div>

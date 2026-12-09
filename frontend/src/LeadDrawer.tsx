@@ -12,7 +12,14 @@ export default function LeadDrawer({ lead, onClose, onChange }: { lead: Lead | n
   const [copied, setCopied] = useState(false)
   const [subject, setSubject] = useState('')
   const [body, setBody] = useState('')
-  useEffect(() => { setTab('Overview'); setErr(''); setSubject(lead?.outreach_subject ?? ''); setBody(lead?.outreach_body ?? '') }, [lead?.lead_id, lead?.outreach_body, lead?.outreach_subject])
+  const [owner, setOwner] = useState('')
+  const [followUp, setFollowUp] = useState('')
+  const [notes, setNotes] = useState('')
+  useEffect(() => {
+    setTab('Overview'); setErr('')
+    setSubject(lead?.outreach_subject ?? ''); setBody(lead?.outreach_body ?? '')
+    setOwner(lead?.owner ?? ''); setFollowUp(lead?.next_follow_up_date ?? ''); setNotes(lead?.notes ?? '')
+  }, [lead?.lead_id, lead?.outreach_body, lead?.outreach_subject, lead?.owner, lead?.next_follow_up_date, lead?.notes])
 
   const run = async (name: string, fn: () => Promise<Lead>) => {
     setBusy(name); setErr('')
@@ -53,6 +60,11 @@ export default function LeadDrawer({ lead, onClose, onChange }: { lead: Lead | n
               </Section>
               <Section title="Website">
                 <Row k="Title" v={lead.website_title} /><Row k="Description" v={lead.meta_description} />
+                {lead.social_links_if_public?.length > 0 && (
+                  <div className="flex gap-3"><span className="w-28 shrink-0 text-slate-500">Public socials</span>
+                    <div className="flex flex-wrap gap-2">{lead.social_links_if_public.map((u, i) => <a key={i} href={u} target="_blank" rel="noreferrer" className="text-indigo-600 hover:underline truncate max-w-[200px]">{new URL(u).hostname.replace(/^www\./, '')}</a>)}</div>
+                  </div>
+                )}
               </Section>
               <Section title="Observations">
                 {lead.last_checked_at == null ? <p className="text-slate-500">Not checked yet. Run research to collect evidence.</p> :
@@ -60,6 +72,14 @@ export default function LeadDrawer({ lead, onClose, onChange }: { lead: Lead | n
                     <ul className="space-y-2">{lead.website_observations.map((o, i) => <li key={i} className="flex justify-between gap-3 rounded-lg bg-amber-50/60 px-3 py-2"><span>{o.text}</span><a href={o.evidence} target="_blank" rel="noreferrer" className="shrink-0 text-indigo-600"><ExternalLink size={14} /></a></li>)}</ul>}
               </Section>
               <Section title="Source"><Row k={lead.source_name} v={lead.source_url} link /><Row k="Discovered" v={new Date(lead.discovered_at).toLocaleString()} /></Section>
+              <Section title="Owner &amp; follow-up">
+                <div className="grid grid-cols-2 gap-2.5">
+                  <input value={owner} onChange={e => setOwner(e.target.value)} placeholder="Owner (e.g. Sowmya)" className="rounded-md border border-slate-200 px-2.5 py-1.5 text-sm" />
+                  <input type="date" value={followUp} onChange={e => setFollowUp(e.target.value)} className="rounded-md border border-slate-200 px-2.5 py-1.5 text-sm" />
+                </div>
+                <textarea value={notes} onChange={e => setNotes(e.target.value)} rows={2} placeholder="Internal sales notes..." className="mt-2 w-full rounded-md border border-slate-200 px-2.5 py-1.5 text-sm" />
+                <button onClick={() => run('crm', () => api.patch(lead.lead_id, { owner: owner || null, next_follow_up_date: followUp || null, notes: notes || null } as Partial<Lead>))} disabled={!!busy} className="mt-1.5 rounded-md border border-slate-300 bg-white px-3 py-1 text-xs font-medium hover:bg-slate-50">Save notes</button>
+              </Section>
             </>}
             {tab === 'Score' && (lead.score == null ? <p className="text-slate-500">Not scored yet. Research the lead, then score it.</p> : <>
               <div className="flex items-baseline gap-3"><span className="text-4xl font-semibold">{lead.score}</span><span className="text-slate-500">/ 100 · {lead.priority_band}{lead.score_overridden_by_human && ' (human override)'}</span></div>
