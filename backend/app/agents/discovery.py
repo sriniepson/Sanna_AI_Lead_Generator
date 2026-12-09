@@ -50,9 +50,19 @@ class OverpassAdapter(SourceAdapter):
         )
 
     def search(self, req: DiscoveryRequest) -> list[RawCompany]:
-        r = httpx.post(OVERPASS_URL, data={"data": self._query(req)},
-                       headers={"User-Agent": USER_AGENT}, timeout=90)
-        r.raise_for_status()
+        urls = [OVERPASS_URL, "https://overpass.kumi.systems/api/interpreter"]
+        last_err: Exception | None = None
+        for url in urls:
+            try:
+                r = httpx.post(url, data={"data": self._query(req)},
+                               headers={"User-Agent": USER_AGENT}, timeout=90)
+                r.raise_for_status()
+                break
+            except httpx.HTTPError as e:
+                last_err = e
+        else:
+            assert last_err is not None
+            raise last_err
         out: list[RawCompany] = []
         kws = [k.lower() for k in req.keywords]
         for el in r.json().get("elements", []):

@@ -15,7 +15,7 @@ Copy `.env.example` to `.env` for configuration. Never commit secrets.
 
 ## Status
 - [x] Day 1: schema, OpenStreetMap discovery agent, dedup, dashboard shell + discovery drawer
-- [ ] Research, scoring, outreach agents, export, run reports
+- [x] Research, scoring, outreach agents, export, run reports, spend guard, handover docs ([docs/handover.md](docs/handover.md))
 
 ## Always-on (macOS)
 The backend serves the built dashboard on one port. After `cd frontend && npm run build`, install the service:
