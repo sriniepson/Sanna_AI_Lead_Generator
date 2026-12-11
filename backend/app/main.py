@@ -1,4 +1,4 @@
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 
 from .database import Base, SessionLocal, ensure_columns, engine
@@ -12,6 +12,14 @@ with SessionLocal() as _db:
 app = FastAPI(title="Sanna Lead Generator")
 app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:5173"],
                    allow_methods=["*"], allow_headers=["*"])
+
+
+@app.middleware("http")
+async def no_cache_api(request: Request, call_next):
+    response = await call_next(request)
+    if request.url.path.startswith("/api/"):
+        response.headers["Cache-Control"] = "no-store"
+    return response
 app.include_router(auth.router)
 app.include_router(leads.router)
 app.include_router(runs.router)
