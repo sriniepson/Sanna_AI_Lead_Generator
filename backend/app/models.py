@@ -18,6 +18,7 @@ class Lead(Base):
     industry: Mapped[str] = mapped_column(String, default="")
     city: Mapped[str] = mapped_column(String, default="")
     state: Mapped[str] = mapped_column(String, default="")
+    country: Mapped[str] = mapped_column(String, default="India")
     company_website: Mapped[str | None] = mapped_column(String, nullable=True)
     domain: Mapped[str | None] = mapped_column(String, nullable=True, index=True)
     dedupe_key: Mapped[str] = mapped_column(String, unique=True, index=True)
@@ -43,6 +44,19 @@ class Lead(Base):
     outreach_subject: Mapped[str | None] = mapped_column(String, nullable=True)
     outreach_body: Mapped[str | None] = mapped_column(Text, nullable=True)
     outreach_status: Mapped[str] = mapped_column(String, default="not_drafted")
+    whatsapp_number: Mapped[str | None] = mapped_column(String, nullable=True)
+    whatsapp_draft: Mapped[str | None] = mapped_column(Text, nullable=True)
+    call_script: Mapped[str | None] = mapped_column(Text, nullable=True)
+    social_dm_draft: Mapped[str | None] = mapped_column(Text, nullable=True)
+    call_outcome: Mapped[str | None] = mapped_column(String, nullable=True)
+    tech_stack: Mapped[list] = mapped_column(JSON, default=list)
+    ad_pixels: Mapped[list] = mapped_column(JSON, default=list)
+    pagespeed_mobile: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    email_verification_status: Mapped[str] = mapped_column(String, default="not_checked")
+    email_sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    email_message_id: Mapped[str | None] = mapped_column(String, nullable=True)
+    sequence_step: Mapped[int] = mapped_column(Integer, default=0)
+    next_sequence_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     owner: Mapped[str | None] = mapped_column(String, nullable=True)
     next_follow_up_date: Mapped[str | None] = mapped_column(String, nullable=True)
     notes: Mapped[str | None] = mapped_column(Text, nullable=True)
@@ -53,7 +67,9 @@ class DiscoveryRun(Base):
     run_id: Mapped[str] = mapped_column(String, primary_key=True, default=lambda: str(uuid.uuid4()))
     started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
     industry: Mapped[str] = mapped_column(String)
-    city: Mapped[str] = mapped_column(String)
+    country: Mapped[str] = mapped_column(String, default="India")
+    state: Mapped[str] = mapped_column(String, default="")
+    city: Mapped[str] = mapped_column(String, default="")
     keywords: Mapped[list] = mapped_column(JSON, default=list)
     source_name: Mapped[str] = mapped_column(String)
     status: Mapped[str] = mapped_column(String, default="running")
@@ -73,3 +89,42 @@ class ApiUsageLog(Base):
     operation: Mapped[str] = mapped_column(String)
     units: Mapped[int] = mapped_column(Integer, default=1)
     cost_inr: Mapped[float] = mapped_column(Float, default=0.0)
+
+
+class SendingAccount(Base):
+    __tablename__ = "sending_accounts"
+    id: Mapped[str] = mapped_column(String, primary_key=True, default=lambda: str(uuid.uuid4()))
+    label: Mapped[str] = mapped_column(String, default="Primary SMTP")
+    email: Mapped[str] = mapped_column(String, unique=True)
+    smtp_host: Mapped[str] = mapped_column(String, default="smtp.gmail.com")
+    smtp_port: Mapped[int] = mapped_column(Integer, default=587)
+    smtp_user: Mapped[str] = mapped_column(String)
+    smtp_password: Mapped[str] = mapped_column(String)
+    daily_limit: Mapped[int] = mapped_column(Integer, default=40)
+    sent_today: Mapped[int] = mapped_column(Integer, default=0)
+    last_sent_date: Mapped[str] = mapped_column(String, default="")
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True)
+
+
+class BackgroundJob(Base):
+    __tablename__ = "background_jobs"
+    job_id: Mapped[str] = mapped_column(String, primary_key=True, default=lambda: str(uuid.uuid4()))
+    kind: Mapped[str] = mapped_column(String)
+    status: Mapped[str] = mapped_column(String, default="running")
+    total: Mapped[int] = mapped_column(Integer, default=0)
+    done: Mapped[int] = mapped_column(Integer, default=0)
+    ok: Mapped[int] = mapped_column(Integer, default=0)
+    failed: Mapped[int] = mapped_column(Integer, default=0)
+    message: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
+class User(Base):
+    __tablename__ = "users"
+    id: Mapped[str] = mapped_column(String, primary_key=True, default=lambda: str(uuid.uuid4()))
+    name: Mapped[str] = mapped_column(String)
+    email: Mapped[str] = mapped_column(String, unique=True, index=True)
+    password_hash: Mapped[str] = mapped_column(String)
+    role: Mapped[str] = mapped_column(String, default="user")  # "admin" | "user"
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)

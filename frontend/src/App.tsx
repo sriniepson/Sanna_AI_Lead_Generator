@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Plus, Search, Download, Loader2, FlaskConical, Users, History, ChevronRight, Sparkles, X, CircleAlert } from 'lucide-react'
-import { api, type Lead, type Run, type Summary } from './api'
+import { Plus, Search, Download, Loader2, FlaskConical, Users, History, ChevronRight, Sparkles, X, CircleAlert, Send, Trash2, Mail, LogOut, RefreshCw } from 'lucide-react'
+import { api, getToken, setToken, type AuthUser, type BackgroundJob, type Lead, type Run, type SendingAccount, type Summary } from './api'
 import DiscoveryDrawer from './DiscoveryDrawer'
 import LeadDrawer from './LeadDrawer'
+import Login from './Login'
 
 const STATUSES = ['new', 'researched', 'research_failed', 'qualified', 'contacted', 'rejected']
 const label = (s: string) => s.replace(/_/g, ' ').replace(/^./, c => c.toUpperCase())
@@ -43,17 +44,21 @@ function ScoreCell({ l }: { l: Lead }) {
   )
 }
 
-function Nav({ view, setView, sum }: { view: string; setView: (v: 'leads' | 'runs') => void; sum: Summary | null }) {
-  const item = (id: 'leads' | 'runs', icon: React.ReactNode, text: string) => (
-    <button onClick={() => setView(id)} className={`flex h-8 w-full items-center gap-2.5 rounded-md px-2.5 text-[13px] font-medium ${view === id ? 'bg-white text-ink shadow-xs ring-1 ring-line' : 'text-slate-600 hover:bg-white/60'}`}>{icon}{text}</button>
+function Nav({ view, setView, sum, user, onLogout }: { view: string; setView: (v: 'leads' | 'runs' | 'campaigns') => void; sum: Summary | null; user: AuthUser; onLogout: () => void }) {
+  const item = (id: 'leads' | 'runs' | 'campaigns', icon: React.ReactNode, text: string) => (
+    <button onClick={() => setView(id)} className={`flex h-8 w-full items-center gap-2.5 rounded-md px-2.5 text-left text-[13px] font-medium whitespace-nowrap ${view === id ? 'bg-white text-ink shadow-xs ring-1 ring-line' : 'text-slate-600 hover:bg-white/60'}`}><span className="shrink-0">{icon}</span><span className="truncate">{text}</span></button>
   )
   return (
-    <aside className="fixed inset-y-0 left-0 hidden w-52 flex-col border-r border-line bg-[#f1f3f6] p-3 lg:flex">
+    <aside className="fixed inset-y-0 left-0 hidden w-60 flex-col border-r border-line bg-[#f1f3f6] p-3 lg:flex">
       <div className="mb-5 flex items-center gap-2 px-2 pt-1">
         <div className="grid h-7 w-7 place-items-center rounded-md bg-ink text-white"><Sparkles size={14} /></div>
-        <div className="leading-tight"><div className="text-[13px] font-semibold">Sanna Leads</div><div className="text-[11px] text-slate-500">Sales intelligence</div></div>
+        <div className="leading-tight"><div className="text-[13px] font-semibold">Sanna Leads</div><div className="text-[11px] text-slate-500">Global sales engine</div></div>
       </div>
-      <nav className="space-y-1">{item('leads', <Users size={15} />, 'Leads')}{item('runs', <History size={15} />, 'Discovery runs')}</nav>
+      <nav className="space-y-1">
+        {item('leads', <Users size={15} />, 'Leads')}
+        {user.role === 'admin' && item('campaigns', <Mail size={15} />, 'Campaigns & SMTP')}
+        {item('runs', <History size={15} />, 'Discovery runs')}
+      </nav>
       <div className="mt-auto space-y-2">
         {sum?.spend && (
           <div className="rounded-md border border-line bg-white px-3 py-2 text-[11px] text-slate-600">
@@ -61,7 +66,13 @@ function Nav({ view, setView, sum }: { view: string; setView: (v: 'leads' | 'run
             <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-slate-100"><div className="h-full bg-ink" style={{ width: `${Math.min(100, (sum.spend.month_inr / sum.spend.monthly_cap_inr) * 100)}%` }} /></div>
           </div>
         )}
-        <div className="rounded-md border border-line bg-white p-3 text-[11px] leading-relaxed text-slate-500">Public business data only. Emails are drafted for review and never sent automatically.</div>
+        <div className="flex items-center justify-between rounded-md border border-line bg-white px-3 py-2 text-[12px]">
+          <div className="min-w-0">
+            <div className="truncate font-medium text-slate-800">{user.name}</div>
+            <div className="text-[10px] uppercase tracking-wide text-slate-400">{user.role === 'admin' ? 'Admin' : 'Sales Rep'}</div>
+          </div>
+          <button onClick={onLogout} title="Sign out" className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"><LogOut size={14} /></button>
+        </div>
       </div>
     </aside>
   )
@@ -69,17 +80,19 @@ function Nav({ view, setView, sum }: { view: string; setView: (v: 'leads' | 'run
 
 function RunsView() {
   const [runs, setRuns] = useState<Run[] | null>(null)
-  useEffect(() => { api.runs().then(setRuns) }, [])
+  useEffect(() => { api.runs().then(setRuns).catch(() => {}) }, [])
   return (
     <div className="dt-wrap rounded-lg border border-line bg-white shadow-xs">
       <table className="dt min-w-[860px] text-[13px]">
         <thead className="border-b border-line bg-slate-50/70 text-[11px] font-medium uppercase tracking-wider text-slate-500">
-          <tr><th style={{ width: 190 }}>Started</th><th>Industry</th><th style={{ width: 130 }}>Source</th><th className="num" style={{ width: 90 }}>Fetched</th><th className="num" style={{ width: 90 }}>Saved</th><th className="num" style={{ width: 100 }}>Duplicates</th><th className="num" style={{ width: 80 }}>Failed</th><th style={{ width: 120 }}>Status</th></tr>
+          <tr><th style={{ width: 180 }}>Started</th><th>Industry</th><th>Location</th><th style={{ width: 150 }}>Source</th><th className="num" style={{ width: 80 }}>Fetched</th><th className="num" style={{ width: 80 }}>Saved</th><th className="num" style={{ width: 90 }}>Duplicates</th><th style={{ width: 110 }}>Status</th></tr>
         </thead>
         <tbody className="divide-y divide-line">
           {runs?.map(r => (
-            <tr key={r.run_id}><td className="tnum text-slate-600">{new Date(r.started_at + 'Z').toLocaleString()}</td><td>{r.industry}</td><td className="text-slate-600">{r.source_name}</td>
-              <td className="tnum num">{r.fetched}</td><td className="tnum num font-medium">{r.saved}</td><td className="tnum num">{r.duplicates}</td><td className="tnum num">{r.failed}</td>
+            <tr key={r.run_id}><td className="tnum text-slate-600">{new Date(r.started_at + 'Z').toLocaleString()}</td><td>{r.industry}</td>
+              <td className="text-slate-600">{[r.city, r.state, r.country].filter(Boolean).join(', ') || 'Global'}</td>
+              <td className="text-slate-600">{r.source_name}</td>
+              <td className="tnum num">{r.fetched}</td><td className="tnum num font-medium">{r.saved}</td><td className="tnum num">{r.duplicates}</td>
               <td><span className={`inline-flex items-center gap-1.5 text-[12px] font-medium ${r.status === 'completed' ? 'text-emerald-700' : 'text-rose-700'}`}><span className={`h-1.5 w-1.5 rounded-full ${r.status === 'completed' ? 'bg-emerald-500' : 'bg-rose-500'}`} />{label(r.status)}</span></td></tr>
           ))}
           {runs?.length === 0 && <tr><td colSpan={8} className="py-16 text-center text-slate-500">No runs yet.</td></tr>}
@@ -89,91 +102,285 @@ function RunsView() {
   )
 }
 
+function CampaignsView({ say, onRefresh }: { say: (m: string) => void; onRefresh: () => void }) {
+  const [accounts, setAccounts] = useState<SendingAccount[]>([])
+  const [users, setUsers] = useState<AuthUser[]>([])
+  const [email, setEmail] = useState('')
+  const [host, setHost] = useState('smtp.gmail.com')
+  const [port, setPort] = useState(587)
+  const [pwd, setPwd] = useState('')
+  const [limit, setLimit] = useState(40)
+  const [uName, setUName] = useState('')
+  const [uEmail, setUEmail] = useState('')
+  const [uPwd, setUPwd] = useState('')
+  const [uRole, setURole] = useState<'user' | 'admin'>('user')
+  const [busy, setBusy] = useState(false)
+
+  const loadAll = () => {
+    api.sendingAccounts().then(setAccounts).catch(() => {})
+    api.users().then(setUsers).catch(() => {})
+  }
+  useEffect(() => { loadAll() }, [])
+
+  const add = async () => {
+    if (!email || !pwd) return
+    setBusy(true)
+    try {
+      await api.addSendingAccount({ label: email.split('@')[0], email, smtp_host: host, smtp_port: port, smtp_user: email, smtp_password: pwd, daily_limit: limit })
+      setEmail(''); setPwd(''); loadAll(); say('SMTP sending account added')
+    } catch (e) { say((e as Error).message) } finally { setBusy(false) }
+  }
+
+  const addUser = async () => {
+    if (!uName || !uEmail || !uPwd) return
+    setBusy(true)
+    try {
+      await api.createUser({ name: uName, email: uEmail, password: uPwd, role: uRole })
+      setUName(''); setUEmail(''); setUPwd(''); loadAll(); say('Team user created')
+    } catch (e) { say((e as Error).message) } finally { setBusy(false) }
+  }
+
+  return (
+    <div className="space-y-6">
+      <div className="grid gap-4 lg:grid-cols-2">
+        <div className="rounded-lg border border-line bg-white p-5 shadow-xs space-y-3">
+          <h2 className="text-[15px] font-semibold">Add Free SMTP Sending Account</h2>
+          <p className="text-[12px] text-slate-500">Use Gmail, Google Workspace, or Zoho Mail App Passwords (₹0 cost). Multiple accounts rotate automatically.</p>
+          <div className="grid grid-cols-2 gap-2.5">
+            <input value={email} onChange={e => setEmail(e.target.value)} placeholder="Sender email (you@company.com)" className={field} />
+            <input type="password" value={pwd} onChange={e => setPwd(e.target.value)} placeholder="SMTP App Password" className={field} />
+            <input value={host} onChange={e => setHost(e.target.value)} placeholder="smtp.gmail.com" className={field} />
+            <div className="flex gap-2">
+              <input type="number" value={port} onChange={e => setPort(+e.target.value)} className={`${field} w-24`} />
+              <input type="number" value={limit} onChange={e => setLimit(+e.target.value)} title="Daily limit" className={`${field} w-full`} placeholder="Daily cap" />
+            </div>
+          </div>
+          <button onClick={add} disabled={busy || !email || !pwd} className="inline-flex h-8 items-center gap-1.5 rounded-md bg-ink px-3 text-[13px] font-medium text-white hover:bg-slate-800 disabled:opacity-50"><Plus size={14} />Connect SMTP</button>
+        </div>
+
+        <div className="rounded-lg border border-line bg-white p-5 shadow-xs space-y-3">
+          <h2 className="text-[15px] font-semibold">Automated Batch Sending &amp; Reply Sync</h2>
+          <p className="text-[12px] text-slate-500">Send drafted emails, run Day 3 / Day 7 follow-ups, and sync IMAP replies/bounces automatically.</p>
+          <div className="flex flex-wrap gap-2 pt-2">
+            <button onClick={async () => { const r = await api.sendBatch(undefined, 25); say(`Sent ${r.sent} of ${r.attempted} emails (${r.failed} failed)`); onRefresh(); loadAll() }} className={btn}><Send size={14} />Send batch (25)</button>
+            <button onClick={async () => { const r = await api.runSequences(); say(`Follow-ups: ${r.sent} sent of ${r.due} due`); onRefresh(); loadAll() }} className={btn}><Sparkles size={14} />Run follow-ups</button>
+            <button onClick={async () => { const r = await api.syncReplies(); say(`IMAP sync: ${r.replied} replies, ${r.bounced} bounces`); onRefresh() }} className={btn}><RefreshCw size={14} />Sync replies (IMAP)</button>
+          </div>
+        </div>
+      </div>
+
+      <div className="dt-wrap rounded-lg border border-line bg-white shadow-xs">
+        <table className="dt text-[13px]">
+          <thead className="border-b border-line bg-slate-50/70 text-[11px] font-medium uppercase tracking-wider text-slate-500">
+            <tr><th>Sender Email</th><th>SMTP Host</th><th className="num">Sent Today</th><th className="num">Daily Limit</th><th /></tr>
+          </thead>
+          <tbody className="divide-y divide-line">
+            {accounts.map(a => (
+              <tr key={a.id}><td className="font-medium">{a.email}</td><td className="text-slate-600">{a.smtp_host}:{a.smtp_port}</td>
+                <td className="tnum num">{a.sent_today}</td><td className="tnum num">{a.daily_limit}</td>
+                <td className="text-right"><button onClick={() => api.deleteSendingAccount(a.id).then(loadAll)} className="text-slate-400 hover:text-rose-600"><Trash2 size={14} /></button></td></tr>
+            ))}
+            {accounts.length === 0 && <tr><td colSpan={5} className="py-8 text-center text-slate-500">No SMTP accounts connected yet.</td></tr>}
+          </tbody>
+        </table>
+      </div>
+
+      <div className="rounded-lg border border-line bg-white p-5 shadow-xs space-y-4">
+        <div>
+          <h2 className="text-[15px] font-semibold">Team Access (Admin &amp; Sales Rep Accounts)</h2>
+          <p className="text-[12px] text-slate-500">Create logins for your team so each member can verify leads, log calls, and send outreach.</p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <input value={uName} onChange={e => setUName(e.target.value)} placeholder="Full name" className={field} />
+          <input value={uEmail} onChange={e => setUEmail(e.target.value)} placeholder="Email" className={field} />
+          <input type="password" value={uPwd} onChange={e => setUPwd(e.target.value)} placeholder="Password" className={field} />
+          <select value={uRole} onChange={e => setURole(e.target.value as 'user' | 'admin')} className={field}><option value="user">Sales Rep (User)</option><option value="admin">Admin</option></select>
+          <button onClick={addUser} disabled={busy || !uName || !uEmail || !uPwd} className="inline-flex h-8 items-center gap-1.5 rounded-md bg-ink px-3 text-[13px] font-medium text-white hover:bg-slate-800 disabled:opacity-50"><Plus size={14} />Add user</button>
+        </div>
+        <div className="dt-wrap rounded-md border border-line">
+          <table className="dt text-[13px]">
+            <thead className="border-b border-line bg-slate-50/70 text-[11px] font-medium uppercase tracking-wider text-slate-500">
+              <tr><th>Name</th><th>Email</th><th>Role</th><th /></tr>
+            </thead>
+            <tbody className="divide-y divide-line">
+              {users.map(u => (
+                <tr key={u.id}><td className="font-medium">{u.name}</td><td className="text-slate-600">{u.email}</td><td className="uppercase text-[11px] font-medium text-slate-500">{u.role}</td>
+                  <td className="text-right"><button onClick={() => api.deleteUser(u.id).then(loadAll).catch(e => say(e.message))} className="text-slate-400 hover:text-rose-600"><Trash2 size={14} /></button></td></tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  )
+}
+
 export default function App() {
-  const [view, setView] = useState<'leads' | 'runs'>('leads')
+  const [user, setUser] = useState<AuthUser | null>(null)
+  const [authReady, setAuthReady] = useState(false)
+  const [view, setView] = useState<'leads' | 'runs' | 'campaigns'>('leads')
   const [leads, setLeads] = useState<Lead[]>([])
   const [q, setQ] = useState('')
   const [status, setStatus] = useState('')
   const [priority, setPriority] = useState('')
+  const [country, setCountry] = useState('')
+  const [sort, setSort] = useState('score_desc')
+  const [mine, setMine] = useState(false)
+  const [due, setDue] = useState(false)
   const [open, setOpen] = useState(false)
   const [toast, setToast] = useState('')
   const [loading, setLoading] = useState(true)
   const [selected, setSelected] = useState<Lead | null>(null)
-  const [batch, setBatch] = useState(false)
+  const [checked, setChecked] = useState<Set<string>>(new Set())
+  const [job, setJob] = useState<BackgroundJob | null>(null)
   const [sum, setSum] = useState<Summary | null>(null)
 
+  useEffect(() => {
+    const onUnauth = () => setUser(null)
+    window.addEventListener('sanna:unauth', onUnauth)
+    if (getToken()) api.me().then(setUser).catch(() => setToken('')).finally(() => setAuthReady(true))
+    else setAuthReady(true)
+    return () => window.removeEventListener('sanna:unauth', onUnauth)
+  }, [])
+
   const load = useCallback(() => {
+    if (!user) return
     setLoading(true)
-    api.leads({ ...(q && { q }), ...(status && { status }), ...(priority && { priority }) }).then(setLeads).finally(() => setLoading(false))
-  }, [q, status, priority])
+    api.leads({ ...(q && { q }), ...(status && { status }), ...(priority && { priority }), ...(country && { country }), sort, ...(mine && { mine: 'true' }), ...(due && { due: 'true' }) })
+      .then(setLeads).finally(() => setLoading(false))
+  }, [user, q, status, priority, country, sort, mine, due])
   useEffect(() => { const t = setTimeout(load, 200); return () => clearTimeout(t) }, [load])
-  useEffect(() => { api.summary().then(setSum).catch(() => {}) }, [leads])
+  useEffect(() => { if (user) api.summary().then(setSum).catch(() => {}) }, [user, leads])
+
+  useEffect(() => {
+    if (!job || job.status !== 'running') return
+    const t = setInterval(async () => {
+      const j = await api.getJob(job.job_id)
+      setJob(j)
+      if (j.status !== 'running') {
+        say(j.message || 'Background job finished')
+        load()
+      }
+    }, 1500)
+    return () => clearInterval(t)
+  }, [job, load])
 
   const say = (m: string) => { setToast(m); setTimeout(() => setToast(''), 4000) }
+  const pending = useMemo(() => leads.filter(l => l.record_status === 'new').length, [leads])
+  const countries = useMemo(() => Array.from(new Set(leads.map(l => l.country).filter(Boolean))), [leads])
+
+  if (!authReady) return <div className="min-h-screen grid place-items-center bg-[#E6E8EC] text-slate-500 text-sm">Loading workspace…</div>
+  if (!user) return <Login onSuccess={u => { setUser(u); setView('leads') }} />
+
+  const isAdmin = user.role === 'admin'
   const update = (u: Lead) => { setLeads(ls => ls.map(x => x.lead_id === u.lead_id ? u : x)); setSelected(u) }
-  const runBatch = async () => {
-    setBatch(true)
-    try { const r = await api.researchBatch(); const s = await api.scoreBatch(); say(`Researched ${r.ok} of ${r.attempted} · scored ${s.scored}`); load() }
-    catch (e) { say((e as Error).message) } finally { setBatch(false) }
+  const startJob = async (ids?: string[]) => {
+    try { setJob(await api.startResearchJob(ids, false)) } catch (e) { say((e as Error).message) }
   }
   const setLeadStatus = (l: Lead, record_status: string) =>
     api.patch(l.lead_id, { record_status }).then(u => setLeads(ls => ls.map(x => x.lead_id === u.lead_id ? u : x)))
-  const filtered = !!(q || status || priority)
-  const pending = useMemo(() => leads.filter(l => l.record_status === 'new').length, [leads])
+
+  const filtered = !!(q || status || priority || country || mine || due)
+  const exportQs = new URLSearchParams({ token: getToken(), ...(priority && { priority }), ...(status && { status }), ...(country && { country }) }).toString()
+  const toggleAll = () => setChecked(c => c.size === leads.length ? new Set() : new Set(leads.map(l => l.lead_id)))
+  const toggleOne = (id: string) => setChecked(c => { const n = new Set(c); n.has(id) ? n.delete(id) : n.add(id); return n })
+  const selIds = Array.from(checked)
 
   return (
     <div className="min-h-screen">
-      <Nav view={view} setView={setView} sum={sum} />
-      <div className="lg:pl-52">
+      <Nav view={view} setView={setView} sum={sum} user={user} onLogout={() => { setToken(''); setUser(null) }} />
+      <div className="lg:pl-60">
         <header className="flex flex-wrap items-center justify-between gap-4 px-6 pb-5 pt-6">
           <div className="min-w-0">
-            <h1 className="text-[20px] font-semibold tracking-tight">{view === 'leads' ? 'Leads' : 'Discovery runs'}</h1>
-            <p className="mt-1 text-[13px] text-slate-500">{view === 'leads' ? 'Bengaluru businesses ranked by fit for Sanna’s services, with evidence for every score.' : 'History of lead-discovery batches, with counts and failures.'}</p>
+            <h1 className="text-[20px] font-semibold tracking-tight">{view === 'leads' ? 'Leads' : view === 'campaigns' ? 'Campaigns & SMTP' : 'Discovery runs'}</h1>
+            <p className="mt-1 text-[13px] text-slate-500">
+              {view === 'leads' ? 'Pan-India & global businesses ranked by fit, with 5-channel outreach ready.' :
+                view === 'campaigns' ? 'Connect free SMTP accounts, manage team logins, and run follow-up sequences.' :
+                  'History of lead-discovery batches, with counts and failures.'}
+            </p>
           </div>
-          <div className="flex shrink-0 items-center gap-2">
+          <div className="flex flex-wrap shrink-0 items-center gap-2">
             {view === 'leads' && <>
-              <button onClick={runBatch} disabled={batch || pending === 0} className={btn} title="Research and score all new leads">{batch ? <Loader2 size={14} className="animate-spin" /> : <FlaskConical size={14} />}Research &amp; score{pending > 0 && <span className="tnum rounded bg-slate-100 px-1.5 text-[11px] text-slate-600">{pending}</span>}</button>
-              <a href="/api/export?format=xlsx" className={btn}><Download size={14} />XLSX</a>
-              <a href="/api/export?format=csv" className={btn}><Download size={14} />CSV</a>
+              <button onClick={() => startJob()} disabled={job?.status === 'running' || pending === 0} className={btn}>
+                {job?.status === 'running' ? <Loader2 size={14} className="animate-spin" /> : <FlaskConical size={14} />}
+                Research &amp; score{pending > 0 && <span className="tnum rounded bg-slate-100 px-1.5 text-[11px] text-slate-600">{pending}</span>}
+              </button>
+              <button onClick={async () => { const r = await api.draftBatch(); say(r.drafted ? `Generated 5-channel drafts for ${r.drafted} leads` : 'All scored leads already have 5-channel drafts'); load() }} className={btn}>
+                <Sparkles size={14} />Draft all
+              </button>
+              <a href={`/api/export?format=xlsx&${exportQs}`} className={btn}><Download size={14} />XLSX</a>
+              <a href={`/api/export?format=csv&${exportQs}`} className={btn}><Download size={14} />CSV</a>
             </>}
-            <button onClick={() => setOpen(true)} className="inline-flex h-8 items-center gap-1.5 rounded-md bg-ink px-3 text-[13px] font-medium text-white hover:bg-slate-800"><Plus size={14} />New discovery</button>
+            {isAdmin && <button onClick={() => setOpen(true)} className="inline-flex h-8 items-center gap-1.5 rounded-md bg-ink px-3 text-[13px] font-medium text-white hover:bg-slate-800"><Plus size={14} />New discovery</button>}
           </div>
         </header>
 
         <main className="space-y-4 px-6 pb-12">
-          {view === 'runs' ? <RunsView /> : <>
+          {sum?.spend?.daily_alert_triggered && (
+            <div className="rounded-md border border-amber-200 bg-amber-50 px-4 py-2.5 text-[13px] text-amber-800">
+              Daily API spend alert: ₹{sum.spend.today_inr} used today (threshold ₹{sum.spend.daily_alert_inr}).
+            </div>
+          )}
+          {job && job.status === 'running' && (
+            <div className="rounded-lg border border-line bg-white px-4 py-3 shadow-xs">
+              <div className="flex justify-between text-[12px] font-medium"><span>Researching &amp; scoring leads in background…</span><span className="tnum">{job.done} / {job.total} ({job.ok} ok · {job.failed} failed)</span></div>
+              <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-100"><div className="h-full bg-ink transition-all" style={{ width: `${job.total ? (job.done / job.total) * 100 : 0}%` }} /></div>
+            </div>
+          )}
+
+          {view === 'runs' ? <RunsView /> : view === 'campaigns' && isAdmin ? <CampaignsView say={say} onRefresh={load} /> : <>
             <div className="grid grid-cols-2 divide-x divide-line overflow-hidden rounded-lg border border-line bg-white shadow-xs lg:grid-cols-4">
               <Stat label="Total leads" value={sum?.total ?? '–'} hint={sum ? `${sum.today.saved} added today` : undefined} />
               <Stat label="Hot prospects" value={sum?.hot ?? '–'} hint={sum ? `${sum.warm} warm · ${sum.cold} cold` : undefined} />
               <Stat label="Public contact found" value={sum?.with_contact ?? '–'} hint={sum && sum.total ? `${Math.round((sum.with_contact / sum.total) * 100)}% coverage` : undefined} />
-              <Stat label="Drafts for review" value={sum?.drafts ?? '–'} hint={sum ? `${sum.qualified} scored` : undefined} />
+              <Stat label="Drafts / Sent" value={`${sum?.drafts ?? '–'} / ${sum?.sent ?? 0}`} hint={sum ? `${sum.qualified} scored` : undefined} />
             </div>
+
+            {selIds.length > 0 && (
+              <div className="flex flex-wrap items-center gap-2 rounded-lg border border-indigo-200 bg-indigo-50/70 px-3 py-2 text-[13px]">
+                <span className="font-medium text-indigo-900">{selIds.length} selected</span>
+                <button onClick={() => startJob(selIds)} className={btn}>Research &amp; score</button>
+                <button onClick={async () => { const r = await api.draftBatch(selIds); say(`Drafted ${r.drafted} leads`); load() }} className={btn}>Draft 5-channel</button>
+                <button onClick={async () => { const r = await api.sendBatch(selIds); say(`Sent ${r.sent} of ${r.attempted} emails`); load() }} className={btn}>Send Email</button>
+                <button onClick={async () => { const o = prompt('Assign owner:', user.name); if (!o) return; await api.bulkUpdate(selIds, { owner: o }); say('Owner updated'); load() }} className={btn}>Assign owner</button>
+                {isAdmin && <button onClick={async () => { if (!confirm(`Delete ${selIds.length} leads?`)) return; const r = await api.bulkDelete(selIds); setChecked(new Set()); say(`Deleted ${r.deleted} leads`); load() }} className="inline-flex h-8 items-center gap-1 rounded-md border border-rose-200 bg-white px-3 text-[13px] font-medium text-rose-600 hover:bg-rose-50"><Trash2 size={13} />Delete</button>}
+                <button onClick={() => setChecked(new Set())} className="ml-auto text-xs text-slate-600 hover:text-ink">Clear selection</button>
+              </div>
+            )}
 
             <div className="flex flex-wrap items-center gap-2">
               <div className="relative">
                 <Search size={14} className="absolute left-2.5 top-2.5 text-slate-400" />
-                <input value={q} onChange={e => setQ(e.target.value)} placeholder="Search company or domain" className={`${field} w-64 pl-8`} />
+                <input value={q} onChange={e => setQ(e.target.value)} placeholder="Search company, domain, city" className={`${field} w-56 pl-8`} />
               </div>
+              <select value={sort} onChange={e => setSort(e.target.value)} className={field}><option value="score_desc">Sort: Top score</option><option value="newest">Sort: Newest</option></select>
+              <select value={country} onChange={e => setCountry(e.target.value)} className={field}><option value="">Country: all</option>{countries.map(c => <option key={c}>{c}</option>)}</select>
               <select value={priority} onChange={e => setPriority(e.target.value)} className={field}><option value="">Priority: all</option><option>Hot</option><option>Warm</option><option>Cold</option></select>
               <select value={status} onChange={e => setStatus(e.target.value)} className={field}><option value="">Status: all</option>{STATUSES.map(s => <option key={s} value={s}>{label(s)}</option>)}</select>
-              {filtered && <button onClick={() => { setQ(''); setStatus(''); setPriority('') }} className="inline-flex h-8 items-center gap-1 px-2 text-[13px] text-slate-500 hover:text-ink"><X size={13} />Clear</button>}
+              <button onClick={() => setMine(m => !m)} className={`h-8 rounded-md border px-2.5 text-[12px] font-medium ${mine ? 'border-ink bg-ink text-white' : 'border-line bg-white text-slate-600 hover:bg-slate-50'}`}>My leads</button>
+              <button onClick={() => setDue(d => !d)} className={`h-8 rounded-md border px-2.5 text-[12px] font-medium ${due ? 'border-ink bg-ink text-white' : 'border-line bg-white text-slate-600 hover:bg-slate-50'}`}>Due today</button>
+              {filtered && <button onClick={() => { setQ(''); setStatus(''); setPriority(''); setCountry(''); setMine(false); setDue(false) }} className="inline-flex h-8 items-center gap-1 px-2 text-[13px] text-slate-500 hover:text-ink"><X size={13} />Clear</button>}
               <span className="tnum ml-auto text-[12px] text-slate-500">{leads.length} {leads.length === 1 ? 'lead' : 'leads'}</span>
             </div>
 
             <div className="dt-wrap rounded-lg border border-line bg-white shadow-xs">
-              <table className="dt min-w-[740px] text-[13px]">
-                <colgroup><col style={{ width: '30%' }} /><col style={{ width: '22%' }} /><col style={{ width: '19%' }} /><col style={{ width: '15%' }} /><col style={{ width: '11%' }} /><col style={{ width: 28 }} /></colgroup>
+              <table className="dt min-w-[780px] text-[13px]">
+                <colgroup><col style={{ width: 36 }} /><col style={{ width: '28%' }} /><col style={{ width: '21%' }} /><col style={{ width: '19%' }} /><col style={{ width: '15%' }} /><col style={{ width: '11%' }} /><col style={{ width: 28 }} /></colgroup>
                 <thead className="border-b border-line bg-slate-50/70 text-[11px] font-medium uppercase tracking-wider text-slate-500">
-                  <tr><th>Company</th><th>Recommended service</th><th>Contact</th><th>Score</th><th>Status</th><th /></tr>
+                  <tr>
+                    <th><input type="checkbox" checked={leads.length > 0 && checked.size === leads.length} onChange={toggleAll} /></th>
+                    <th>Company</th><th>Recommended service</th><th>Contact</th><th>Score</th><th>Status</th><th />
+                  </tr>
                 </thead>
                 <tbody className="divide-y divide-line">
-                  {loading && leads.length === 0 && Array.from({ length: 6 }).map((_, i) => <tr key={i}><td colSpan={6}><div className="h-8 animate-pulse rounded bg-slate-100" /></td></tr>)}
+                  {loading && leads.length === 0 && Array.from({ length: 6 }).map((_, i) => <tr key={i}><td colSpan={7}><div className="h-8 animate-pulse rounded bg-slate-100" /></td></tr>)}
                   {leads.map(l => (
                     <tr key={l.lead_id} onClick={() => setSelected(l)} className="group cursor-pointer hover:bg-slate-50">
+                      <td onClick={e => e.stopPropagation()}><input type="checkbox" checked={checked.has(l.lead_id)} onChange={() => toggleOne(l.lead_id)} /></td>
                       <td><div className="flex items-center gap-3"><Initials name={l.company_name} />
-                        <div className="min-w-0"><div className="truncate font-medium">{l.company_name}</div><div className="truncate text-[12px] text-slate-500">{l.domain ?? 'No website listed'} · {l.industry}</div></div></div></td>
+                        <div className="min-w-0"><div className="truncate font-medium">{l.company_name}</div><div className="truncate text-[12px] text-slate-500">{l.domain ?? 'No website'} · {[l.city, l.country].filter(Boolean).join(', ')}</div></div></div></td>
                       <td className="truncate text-slate-600">{l.recommended_sanna_service ?? <span className="text-slate-400">Not assessed</span>}</td>
-                      <td className="truncate text-slate-600">{l.public_business_email || l.public_business_phone || <span className="text-slate-400">{l.last_checked_at ? 'None found' : 'Not checked'}</span>}</td>
+                      <td className="truncate text-slate-600">{l.public_business_email || l.public_business_phone || (l.whatsapp_number ? `+${l.whatsapp_number}` : null) || <span className="text-slate-400">{l.last_checked_at ? 'None found' : 'Not checked'}</span>}</td>
                       <td><ScoreCell l={l} /></td>
                       <td onClick={e => e.stopPropagation()} className="!pl-2">
                         <div className="relative inline-flex items-center"><span className={`pointer-events-none absolute left-2 h-1.5 w-1.5 rounded-full ${STATUS_DOT[l.record_status] ?? 'bg-slate-400'}`} />
@@ -182,10 +389,10 @@ export default function App() {
                     </tr>
                   ))}
                   {!loading && leads.length === 0 && (
-                    <tr><td colSpan={6} className="py-20 text-center">
+                    <tr><td colSpan={7} className="py-20 text-center">
                       <div className="mx-auto mb-3 grid h-10 w-10 place-items-center rounded-full bg-slate-100 text-slate-400"><Users size={18} /></div>
                       <div className="font-medium">{filtered ? 'No leads match your filters' : 'No leads yet'}</div>
-                      <p className="mt-1 text-slate-500">{filtered ? 'Try clearing a filter.' : 'Start a discovery run to find Bengaluru businesses.'}</p></td></tr>
+                      <p className="mt-1 text-slate-500">{filtered ? 'Try clearing a filter.' : 'Start a discovery run to find businesses across India or globally.'}</p></td></tr>
                   )}
                 </tbody>
               </table>
@@ -194,7 +401,7 @@ export default function App() {
         </main>
       </div>
       <DiscoveryDrawer open={open} onClose={() => setOpen(false)} onDone={m => { say(m); load() }} />
-      <LeadDrawer lead={selected} onClose={() => setSelected(null)} onChange={update} />
+      <LeadDrawer lead={selected} isAdmin={isAdmin} onClose={() => setSelected(null)} onChange={update} />
       {toast && <div className="fixed bottom-6 left-1/2 z-50 flex -translate-x-1/2 items-center gap-2 rounded-md bg-ink px-4 py-2.5 text-[13px] text-white shadow-lg"><CircleAlert size={14} className="text-slate-300" />{toast}</div>}
     </div>
   )

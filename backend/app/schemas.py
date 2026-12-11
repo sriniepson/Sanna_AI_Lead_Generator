@@ -3,9 +3,12 @@ from pydantic import BaseModel, Field
 
 class DiscoveryRequest(BaseModel):
     industry: str
-    city: str = "Bengaluru"
+    country: str = "India"
+    state: str = ""
+    city: str = ""
     keywords: list[str] = Field(default_factory=list)
-    limit: int = Field(25, ge=1, le=200)
+    limit: int = Field(50, ge=1, le=500)
+    adapter: str = "all"
 
 
 class RawCompany(BaseModel):
@@ -14,5 +17,8 @@ class RawCompany(BaseModel):
     website: str | None = None
     phone: str | None = None
     email: str | None = None
+    city: str | None = None
+    state: str | None = None
+    country: str | None = None
     source_name: str
     source_url: str

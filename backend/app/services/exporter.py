@@ -4,12 +4,12 @@ import io
 from openpyxl import Workbook
 from openpyxl.styles import Font, PatternFill
 
-COLUMNS = ["lead_id", "company_name", "industry", "city", "state", "company_website", "domain", "source_name", "source_url",
-           "discovered_at", "last_checked_at", "record_status", "public_business_email", "public_business_phone",
-           "contact_page_url", "contact_verification_status", "website_title", "meta_description", "website_observations",
-           "social_links_if_public", "service_fit_tags", "score", "priority_band", "score_reasons",
-           "recommended_sanna_service", "outreach_subject", "outreach_body", "outreach_status", "owner",
-           "next_follow_up_date", "notes"]
+COLUMNS = ["lead_id", "company_name", "industry", "city", "state", "country", "company_website", "domain", "source_name", "source_url",
+           "discovered_at", "last_checked_at", "record_status", "public_business_email", "email_verification_status", "public_business_phone",
+           "whatsapp_number", "contact_page_url", "contact_verification_status", "website_title", "meta_description", "pagespeed_mobile",
+           "tech_stack", "ad_pixels", "website_observations", "social_links_if_public", "service_fit_tags", "score", "priority_band",
+           "score_reasons", "recommended_sanna_service", "outreach_subject", "outreach_body", "whatsapp_draft", "call_script",
+           "social_dm_draft", "outreach_status", "call_outcome", "email_sent_at", "sequence_step", "owner", "next_follow_up_date", "notes"]
 
 
 def _cell(lead, col):
