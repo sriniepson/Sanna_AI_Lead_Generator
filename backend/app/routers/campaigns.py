@@ -82,7 +82,7 @@ def send_batch(body: dict | None = None, _: User = Depends(get_current_user), db
     )
     if ids:
         stmt = stmt.where(Lead.lead_id.in_(ids))
-    leads = db.scalars(stmt.order_by(Lead.score.desc().nulls_last()).limit(limit)).all()
+    leads = db.scalars(stmt.order_by(Lead.score.is_(None), Lead.score.desc()).limit(limit)).all()
     sent = failed = 0
     errors: list[str] = []
     for l in leads:

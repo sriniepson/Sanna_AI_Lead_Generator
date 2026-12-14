@@ -22,7 +22,7 @@ def list_leads(q: str | None = None, priority: str | None = None, status: str | 
                sort: str = "score_desc", mine: bool = False, due: bool = False,
                user: User = Depends(get_current_user),
                db: Session = Depends(get_db), limit: int = Query(500, le=2000)):
-    order = (Lead.score.desc().nulls_last(), Lead.discovered_at.desc()) if sort == "score_desc" else (Lead.discovered_at.desc(),)
+    order = (Lead.score.is_(None), Lead.score.desc(), Lead.discovered_at.desc()) if sort == "score_desc" else (Lead.discovered_at.desc(),)
     stmt = select(Lead).order_by(*order).limit(limit)
     if q:
         like = f"%{q}%"

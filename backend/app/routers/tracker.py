@@ -21,7 +21,7 @@ def get_tracker(stage: str = "all", _: User = Depends(get_current_user), db: Ses
         "replied": cnt(Lead.outreach_status == "replied"),
         "contacted": cnt(Lead.record_status == "contacted"),
     }
-    stmt = select(Lead).where(Lead.record_status != "rejected").order_by(Lead.score.desc().nulls_last(), Lead.discovered_at.desc()).limit(300)
+    stmt = select(Lead).where(Lead.record_status != "rejected").order_by(Lead.score.is_(None), Lead.score.desc(), Lead.discovered_at.desc()).limit(300)
     if stage == "sent_1":
         stmt = stmt.where(Lead.outreach_status == "sent", Lead.sequence_step == 1)
     elif stage == "followed_up":

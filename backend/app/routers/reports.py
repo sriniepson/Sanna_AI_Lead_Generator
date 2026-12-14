@@ -17,7 +17,7 @@ router = APIRouter(prefix="/api", tags=["reports"])
 @router.get("/export")
 def export(format: str = "csv", priority: str | None = None, status: str | None = None,
            country: str | None = None, _: User = Depends(get_current_user), db: Session = Depends(get_db)):
-    stmt = select(Lead).order_by(Lead.score.desc().nulls_last(), Lead.company_name)
+    stmt = select(Lead).order_by(Lead.score.is_(None), Lead.score.desc(), Lead.company_name)
     if priority:
         stmt = stmt.where(Lead.priority_band == priority)
     if status:
