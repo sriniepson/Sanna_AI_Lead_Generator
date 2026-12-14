@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Plus, Search, Download, Loader2, FlaskConical, Users, History, ChevronRight, Sparkles, X, CircleAlert, Send, Trash2, Mail, LogOut, RefreshCw } from 'lucide-react'
-import { api, getToken, setToken, type AuthUser, type BackgroundJob, type Lead, type Run, type SendingAccount, type Summary } from './api'
+import { Plus, Search, Download, Loader2, FlaskConical, Users, History, ChevronRight, Sparkles, X, CircleAlert, Send, Trash2, Mail, LogOut, RefreshCw, Bot, Play } from 'lucide-react'
+import { api, getToken, setToken, type AuthUser, type AutopilotRule, type BackgroundJob, type Lead, type Run, type SendingAccount, type Summary } from './api'
 import DiscoveryDrawer from './DiscoveryDrawer'
 import LeadDrawer from './LeadDrawer'
 import Login from './Login'
@@ -44,8 +44,8 @@ function ScoreCell({ l }: { l: Lead }) {
   )
 }
 
-function Nav({ view, setView, sum, user, onLogout }: { view: string; setView: (v: 'leads' | 'runs' | 'campaigns') => void; sum: Summary | null; user: AuthUser; onLogout: () => void }) {
-  const item = (id: 'leads' | 'runs' | 'campaigns', icon: React.ReactNode, text: string) => (
+function Nav({ view, setView, sum, user, onLogout }: { view: string; setView: (v: 'leads' | 'runs' | 'campaigns' | 'autopilot') => void; sum: Summary | null; user: AuthUser; onLogout: () => void }) {
+  const item = (id: 'leads' | 'runs' | 'campaigns' | 'autopilot', icon: React.ReactNode, text: string) => (
     <button onClick={() => setView(id)} className={`flex h-8 w-full items-center gap-2.5 rounded-md px-2.5 text-left text-[13px] font-medium whitespace-nowrap ${view === id ? 'bg-white text-ink shadow-xs ring-1 ring-line' : 'text-slate-600 hover:bg-white/60'}`}><span className="shrink-0">{icon}</span><span className="truncate">{text}</span></button>
   )
   return (
@@ -56,6 +56,7 @@ function Nav({ view, setView, sum, user, onLogout }: { view: string; setView: (v
       </div>
       <nav className="space-y-1">
         {item('leads', <Users size={15} />, 'Leads')}
+        {user.role === 'admin' && item('autopilot', <Bot size={15} />, 'Autopilot')}
         {user.role === 'admin' && item('campaigns', <Mail size={15} />, 'Campaigns & SMTP')}
         {item('runs', <History size={15} />, 'Discovery runs')}
       </nav>
@@ -215,10 +216,95 @@ function CampaignsView({ say, onRefresh }: { say: (m: string) => void; onRefresh
   )
 }
 
+function AutopilotView({ say }: { say: (m: string) => void }) {
+  const [rules, setRules] = useState<AutopilotRule[]>([])
+  const [industries, setIndustries] = useState<string[]>([])
+  const [industry, setIndustry] = useState('')
+  const [country, setCountry] = useState('India')
+  const [city, setCity] = useState('')
+  const [limit, setLimit] = useState(50)
+  const [minScore, setMinScore] = useState(70)
+  const [autoSend, setAutoSend] = useState(false)
+  const [busy, setBusy] = useState(false)
+
+  const loadRules = () => api.autopilotRules().then(setRules).catch(() => {})
+  useEffect(() => {
+    loadRules()
+    api.industries().then(i => { setIndustries(i); setIndustry(i[0] || 'IT & SaaS') }).catch(() => {})
+  }, [])
+
+  const create = async () => {
+    setBusy(true)
+    try {
+      await api.createAutopilotRule({ industry, country, city, limit, min_score: minScore, auto_send_email: autoSend })
+      loadRules(); say('Autopilot rule created')
+    } catch (e) { say((e as Error).message) } finally { setBusy(false) }
+  }
+
+  return (
+    <div className="space-y-6">
+      <div className="grid gap-4 lg:grid-cols-2">
+        <div className="rounded-lg border border-line bg-white p-5 shadow-xs space-y-3">
+          <h2 className="text-[15px] font-semibold">Daily Autonomous Lead Pipeline</h2>
+          <p className="text-[12px] text-slate-500">Automatically discovers leads, crawls sites, runs the Quality Gate (filters out junk), drafts 5-channel outreach, and optionally sends emails.</p>
+          <div className="grid grid-cols-2 gap-2.5">
+            <select value={industry} onChange={e => setIndustry(e.target.value)} className={field}>{industries.map(i => <option key={i}>{i}</option>)}</select>
+            <input value={country} onChange={e => setCountry(e.target.value)} placeholder="Country (e.g. India)" className={field} />
+            <input value={city} onChange={e => setCity(e.target.value)} placeholder="City (optional)" className={field} />
+            <div className="flex gap-2">
+              <input type="number" value={limit} onChange={e => setLimit(+e.target.value)} title="Daily lead limit" className={`${field} w-full`} placeholder="Limit" />
+              <input type="number" value={minScore} onChange={e => setMinScore(+e.target.value)} title="Minimum score" className={`${field} w-full`} placeholder="Min score" />
+            </div>
+          </div>
+          <label className="flex items-center gap-2 text-[12px] text-slate-700">
+            <input type="checkbox" checked={autoSend} onChange={e => setAutoSend(e.target.checked)} />
+            Auto-send SMTP emails to qualified leads (uses connected SMTP daily limit)
+          </label>
+          <button onClick={create} disabled={busy || !industry} className="inline-flex h-8 items-center gap-1.5 rounded-md bg-ink px-3 text-[13px] font-medium text-white hover:bg-slate-800 disabled:opacity-50"><Plus size={14} />Add autopilot rule</button>
+        </div>
+
+        <div className="rounded-lg border border-line bg-white p-5 shadow-xs space-y-3">
+          <h2 className="text-[15px] font-semibold">Inbound Lead Capture &amp; Channel Webhooks</h2>
+          <p className="text-[12px] text-slate-500">Connect your website forms, Meta/Google Lead Ads, Meta WhatsApp Cloud API, or Bolna/Vapi AI Voice calls directly to Sanna Leads.</p>
+          <div className="space-y-2 text-[12px]">
+            <div className="rounded bg-slate-50 p-2 font-mono text-[11px] text-slate-700">POST {window.location.origin}/api/webhooks/capture</div>
+            <div className="rounded bg-slate-50 p-2 font-mono text-[11px] text-slate-700">POST {window.location.origin}/api/webhooks/whatsapp</div>
+            <div className="rounded bg-slate-50 p-2 font-mono text-[11px] text-slate-700">POST {window.location.origin}/api/webhooks/call-outcome</div>
+          </div>
+        </div>
+      </div>
+
+      <div className="dt-wrap rounded-lg border border-line bg-white shadow-xs">
+        <table className="dt text-[13px]">
+          <thead className="border-b border-line bg-slate-50/70 text-[11px] font-medium uppercase tracking-wider text-slate-500">
+            <tr><th>Rule</th><th>Target</th><th className="num">Limit / Min Score</th><th>Last Run</th><th>Active</th><th /></tr>
+          </thead>
+          <tbody className="divide-y divide-line">
+            {rules.map(r => (
+              <tr key={r.id}>
+                <td className="font-medium">{r.industry}{r.auto_send_email && <span className="ml-2 rounded bg-emerald-50 px-1.5 py-0.5 text-[10px] text-emerald-700">Auto-Email</span>}</td>
+                <td className="text-slate-600">{[r.city, r.country].filter(Boolean).join(', ') || 'Global'}</td>
+                <td className="tnum num">{r.limit} / {r.min_score}+</td>
+                <td className="text-[12px] text-slate-500">{r.last_summary || 'Not run yet'}</td>
+                <td><input type="checkbox" checked={r.is_active} onChange={e => api.toggleAutopilotRule(r.id, { is_active: e.target.checked }).then(loadRules)} /></td>
+                <td className="text-right space-x-2">
+                  <button onClick={() => api.runAutopilotRule(r.id).then(() => say('Autopilot started in background'))} title="Run now" className="inline-flex items-center gap-1 rounded border border-line px-2 py-1 text-[11px] hover:bg-slate-50"><Play size={11} />Run now</button>
+                  <button onClick={() => api.deleteAutopilotRule(r.id).then(loadRules)} className="text-slate-400 hover:text-rose-600"><Trash2 size={14} /></button>
+                </td>
+              </tr>
+            ))}
+            {rules.length === 0 && <tr><td colSpan={6} className="py-10 text-center text-slate-500">No autopilot rules yet.</td></tr>}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  )
+}
+
 export default function App() {
   const [user, setUser] = useState<AuthUser | null>(null)
   const [authReady, setAuthReady] = useState(false)
-  const [view, setView] = useState<'leads' | 'runs' | 'campaigns'>('leads')
+  const [view, setView] = useState<'leads' | 'runs' | 'campaigns' | 'autopilot'>('leads')
   const [leads, setLeads] = useState<Lead[]>([])
   const [q, setQ] = useState('')
   const [status, setStatus] = useState('')
@@ -292,11 +378,12 @@ export default function App() {
       <div className="lg:pl-60">
         <header className="flex flex-wrap items-center justify-between gap-4 px-6 pb-5 pt-6">
           <div className="min-w-0">
-            <h1 className="text-[20px] font-semibold tracking-tight">{view === 'leads' ? 'Leads' : view === 'campaigns' ? 'Campaigns & SMTP' : 'Discovery runs'}</h1>
+            <h1 className="text-[20px] font-semibold tracking-tight">{view === 'leads' ? 'Leads' : view === 'autopilot' ? 'Autopilot & Webhooks' : view === 'campaigns' ? 'Campaigns & SMTP' : 'Discovery runs'}</h1>
             <p className="mt-1 text-[13px] text-slate-500">
               {view === 'leads' ? 'Pan-India & global businesses ranked by fit, with 5-channel outreach ready.' :
-                view === 'campaigns' ? 'Connect free SMTP accounts, manage team logins, and run follow-up sequences.' :
-                  'History of lead-discovery batches, with counts and failures.'}
+                view === 'autopilot' ? 'Automated daily discovery, quality gate filtering, and inbound capture webhooks.' :
+                  view === 'campaigns' ? 'Connect free SMTP accounts, manage team logins, and run follow-up sequences.' :
+                    'History of lead-discovery batches, with counts and failures.'}
             </p>
           </div>
           <div className="flex flex-wrap shrink-0 items-center gap-2">
@@ -328,7 +415,7 @@ export default function App() {
             </div>
           )}
 
-          {view === 'runs' ? <RunsView /> : view === 'campaigns' && isAdmin ? <CampaignsView say={say} onRefresh={load} /> : <>
+          {view === 'runs' ? <RunsView /> : view === 'autopilot' && isAdmin ? <AutopilotView say={say} /> : view === 'campaigns' && isAdmin ? <CampaignsView say={say} onRefresh={load} /> : <>
             <div className="grid grid-cols-2 divide-x divide-line overflow-hidden rounded-lg border border-line bg-white shadow-xs lg:grid-cols-4">
               <Stat label="Total leads" value={sum?.total ?? '–'} hint={sum ? `${sum.today.saved} added today` : undefined} />
               <Stat label="Hot prospects" value={sum?.hot ?? '–'} hint={sum ? `${sum.warm} warm · ${sum.cold} cold` : undefined} />

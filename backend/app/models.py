@@ -57,6 +57,8 @@ class Lead(Base):
     email_message_id: Mapped[str | None] = mapped_column(String, nullable=True)
     sequence_step: Mapped[int] = mapped_column(Integer, default=0)
     next_sequence_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    quality_status: Mapped[str] = mapped_column(String, default="pending")
+    quality_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
     owner: Mapped[str | None] = mapped_column(String, nullable=True)
     next_follow_up_date: Mapped[str | None] = mapped_column(String, nullable=True)
     notes: Mapped[str | None] = mapped_column(Text, nullable=True)
@@ -126,5 +128,24 @@ class User(Base):
     email: Mapped[str] = mapped_column(String, unique=True, index=True)
     password_hash: Mapped[str] = mapped_column(String)
     role: Mapped[str] = mapped_column(String, default="user")  # "admin" | "user"
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
+class AutopilotRule(Base):
+    __tablename__ = "autopilot_rules"
+    id: Mapped[str] = mapped_column(String, primary_key=True, default=lambda: str(uuid.uuid4()))
+    name: Mapped[str] = mapped_column(String)
+    industry: Mapped[str] = mapped_column(String)
+    country: Mapped[str] = mapped_column(String, default="India")
+    state: Mapped[str] = mapped_column(String, default="")
+    city: Mapped[str] = mapped_column(String, default="")
+    keywords: Mapped[list] = mapped_column(JSON, default=list)
+    limit: Mapped[int] = mapped_column(Integer, default=50)
+    min_score: Mapped[int] = mapped_column(Integer, default=70)
+    auto_send_email: Mapped[bool] = mapped_column(Boolean, default=False)
+    run_hour_utc: Mapped[int] = mapped_column(Integer, default=4)  # 09:30 IST
+    last_run_date: Mapped[str] = mapped_column(String, default="")
+    last_summary: Mapped[str | None] = mapped_column(Text, nullable=True)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)

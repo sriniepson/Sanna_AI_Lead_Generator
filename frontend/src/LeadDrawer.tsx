@@ -103,6 +103,11 @@ export default function LeadDrawer({ lead, isAdmin, onClose, onChange }: { lead:
             {tab === 'Score' && (lead.score == null ? <p className="text-slate-500">Not scored yet. Research the lead, then score it.</p> : <>
               <div className="flex items-baseline gap-3"><span className="text-4xl font-semibold">{lead.score}</span><span className="text-slate-500">/ 100 · {lead.priority_band}{lead.score_overridden_by_human && ' (human override)'}</span></div>
               <p className="rounded-md bg-slate-50 ring-1 ring-line text-slate-800 px-3 py-2">Recommended service: <b>{lead.recommended_sanna_service}</b></p>
+              {lead.quality_status && lead.quality_status !== 'pending' && (
+                <p className={`rounded-md px-3 py-2 text-xs font-medium ${lead.quality_status === 'qualified_high_intent' ? 'bg-emerald-50 text-emerald-800' : 'bg-amber-50 text-amber-800'}`}>
+                  Quality Gate: {lead.quality_status.replace(/_/g, ' ')} {lead.quality_reason ? `— ${lead.quality_reason}` : ''}
+                </p>
+              )}
               {lead.score_reasons.map((r, i) => <div key={i}>
                 <div className="flex justify-between"><span className="font-medium">{r.criterion}</span><span className="font-mono text-xs">{r.points}/{r.max}</span></div>
                 <div className="h-1.5 mt-1 rounded bg-slate-100"><div className="h-full rounded bg-ink" style={{ width: `${(r.points / r.max) * 100}%` }} /></div>
@@ -125,9 +130,12 @@ export default function LeadDrawer({ lead, isAdmin, onClose, onChange }: { lead:
               </div>
 
               <div className="space-y-2 rounded-lg border border-slate-200 p-3.5">
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between gap-2">
                   <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">2. WhatsApp ({lead.whatsapp_number ? `+${lead.whatsapp_number}` : 'No number'})</span>
-                  {waHref && <a href={waHref} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 rounded-md bg-emerald-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-emerald-700"><MessageCircle size={13} />Open in WhatsApp</a>}
+                  <div className="flex items-center gap-1.5">
+                    {lead.whatsapp_number && <button onClick={() => run('wac', () => api.sendWhatsAppCloud(lead.lead_id))} disabled={!!busy} className="rounded-md border border-slate-300 px-2.5 py-1 text-xs font-medium hover:bg-slate-50">Auto-Send API</button>}
+                    {waHref && <a href={waHref} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 rounded-md bg-emerald-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-emerald-700"><MessageCircle size={13} />Open in WhatsApp</a>}
+                  </div>
                 </div>
                 <textarea value={wa} onChange={e => setWa(e.target.value)} rows={3} className="w-full rounded-md border border-slate-300 px-3 py-1.5 text-xs leading-relaxed" />
                 <button onClick={() => copy('wa', wa)} className="inline-flex items-center gap-1 rounded-md border border-slate-300 px-2.5 py-1 text-xs font-medium hover:bg-slate-50">{copied === 'wa' ? <Check size={13} /> : <Copy size={13} />}{copied === 'wa' ? 'Copied' : 'Copy WhatsApp'}</button>

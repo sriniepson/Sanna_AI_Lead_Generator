@@ -17,6 +17,7 @@ export interface Lead {
   outreach_subject: string | null; outreach_body: string | null
   whatsapp_draft: string | null; call_script: string | null; social_dm_draft: string | null
   call_outcome: string | null; email_sent_at: string | null; sequence_step: number
+  quality_status: string; quality_reason: string | null
   score_overridden_by_human: boolean; social_links_if_public: string[]; last_checked_at: string | null
 }
 export interface Summary {
@@ -35,6 +36,11 @@ export interface SendingAccount {
 }
 export interface BackgroundJob {
   job_id: string; kind: string; status: string; total: number; done: number; ok: number; failed: number; message: string | null
+}
+export interface AutopilotRule {
+  id: string; name: string; industry: string; country: string; state: string; city: string
+  keywords: string[]; limit: number; min_score: number; auto_send_email: boolean
+  run_hour_utc: number; last_run_date: string; last_summary: string | null; is_active: boolean
 }
 
 const TOKEN_KEY = 'sanna_token'
@@ -97,4 +103,12 @@ export const api = {
   addSendingAccount: (b: { label: string; email: string; smtp_host: string; smtp_port: number; smtp_user: string; smtp_password: string; daily_limit: number }) =>
     post<SendingAccount>('/api/sending-accounts', b),
   deleteSendingAccount: (id: string) => fetch(`/api/sending-accounts/${id}`, { method: 'DELETE', headers: authHeaders() }).then(j<{ deleted: boolean }>),
+  sendWhatsAppCloud: (id: string) => post<Lead>(`/api/leads/${id}/send-whatsapp`),
+  autopilotRules: () => get<AutopilotRule[]>('/api/autopilot'),
+  createAutopilotRule: (b: { industry: string; country: string; city: string; limit: number; min_score: number; auto_send_email: boolean }) =>
+    post<AutopilotRule>('/api/autopilot', b),
+  toggleAutopilotRule: (id: string, patch: Partial<AutopilotRule>) =>
+    fetch(`/api/autopilot/${id}`, { method: 'PATCH', headers: authHeaders({ 'content-type': 'application/json' }), body: JSON.stringify(patch) }).then(j<AutopilotRule>),
+  deleteAutopilotRule: (id: string) => fetch(`/api/autopilot/${id}`, { method: 'DELETE', headers: authHeaders() }).then(j<{ deleted: boolean }>),
+  runAutopilotRule: (id: string) => post<{ started: boolean }>(`/api/autopilot/${id}/run`),
 }

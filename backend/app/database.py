@@ -31,6 +31,8 @@ def ensure_columns() -> None:
             "email_message_id": "VARCHAR",
             "sequence_step": "INTEGER DEFAULT 0",
             "next_sequence_at": "DATETIME",
+            "quality_status": "VARCHAR DEFAULT 'pending'",
+            "quality_reason": "TEXT",
         },
         "discovery_runs": {
             "country": "VARCHAR DEFAULT 'India'",

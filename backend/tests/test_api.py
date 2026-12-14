@@ -91,6 +91,19 @@ def test_lead_lifecycle_score_draft_patch_export():
     xlsx_r = client.get("/api/export?format=xlsx", headers=user_h)
     assert xlsx_r.status_code == 200 and len(xlsx_r.content) > 500
 
+    cap = client.post("/api/webhooks/capture", json={
+        "company_name": "Inbound Dental Studio",
+        "industry": "Healthcare & Clinics",
+        "city": "Mumbai",
+        "email": "hello@inbounddental.in",
+        "phone": "+919876543210",
+    })
+    assert cap.status_code == 200 and cap.json()["captured"] is True
+
+    rule_r = client.post("/api/autopilot", json={"industry": "IT & SaaS", "country": "India", "city": "Pune", "limit": 25}, headers=admin_h)
+    assert rule_r.status_code == 200 and rule_r.json()["industry"] == "IT & SaaS"
+    assert client.delete(f"/api/autopilot/{rule_r.json()['id']}", headers=admin_h).status_code == 200
+
 
 def test_spend_guard_cap(monkeypatch):
     monkeypatch.setenv("MONTHLY_SPEND_CAP_INR", "10")
