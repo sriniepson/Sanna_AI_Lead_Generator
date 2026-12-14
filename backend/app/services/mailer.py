@@ -1,4 +1,4 @@
-"""Free SMTP email sender, daily quota rotation, opt-out compliance & follow-up sequences."""
+"""Free SMTP email sender, daily quota rotation, bounce fallback & IMAP reply/bounce sync."""
 from __future__ import annotations
 
 import os
@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 
 from ..config import PUBLIC_BASE_URL
 from ..models import Lead, SendingAccount
+from ..services.activity import log_activity, route_email_fallback
 
 
 def _today_str() -> str:
@@ -66,18 +67,22 @@ def _followup_content(lead: Lead, step: int) -> tuple[str, str]:
     return subj, body
 
 
-def send_lead_email(db: Session, lead: Lead, step: int = 0) -> Lead:
+def send_lead_email(db: Session, lead: Lead, step: int = 0, actor: str = "system") -> Lead:
     if lead.outreach_status == "opted_out":
         raise ValueError("Lead has opted out of outreach")
     if not lead.public_business_email:
-        raise ValueError("Lead has no public business email")
+        ch = route_email_fallback(db, lead, "No public business email", actor=actor)
+        db.commit()
+        raise ValueError(f"No email; routed to {ch} fallback")
     if lead.email_verification_status == "mx_invalid":
-        raise ValueError("Recipient email domain failed MX verification")
+        ch = route_email_fallback(db, lead, "Email domain failed MX check", actor=actor)
+        db.commit()
+        raise ValueError(f"MX invalid; routed to {ch} fallback")
 
     acc = _pick_account(db)
     env_cfg = None if acc else _env_smtp()
     if not acc and not env_cfg:
-        raise ValueError("No active SMTP sending account configured (add one in Campaigns or .env)")
+        raise ValueError("No active SMTP sending account configured (add one in Campaigns & SMTP)")
 
     sender_email = acc.email if acc else env_cfg["email"]
     host = acc.smtp_host if acc else env_cfg["host"]
@@ -104,11 +109,16 @@ def send_lead_email(db: Session, lead: Lead, step: int = 0) -> Lead:
     msg["List-Unsubscribe"] = f"<{unsub_url}>"
     msg.set_content(full_body)
 
-    with smtplib.SMTP(host, port, timeout=20) as smtp:
-        smtp.ehlo()
-        smtp.starttls()
-        smtp.login(user, password)
-        smtp.send_message(msg)
+    try:
+        with smtplib.SMTP(host, port, timeout=20) as smtp:
+            smtp.ehlo()
+            smtp.starttls()
+            smtp.login(user, password)
+            smtp.send_message(msg)
+    except (smtplib.SMTPRecipientsRefused, smtplib.SMTPDataError) as e:
+        ch = route_email_fallback(db, lead, f"SMTP rejected: {e}", actor=actor)
+        db.commit()
+        raise ValueError(f"Email bounced ({e}); routed to {ch} fallback") from e
 
     now = datetime.now(timezone.utc)
     lead.email_sent_at = now
@@ -120,20 +130,19 @@ def send_lead_email(db: Session, lead: Lead, step: int = 0) -> Lead:
     if acc:
         acc.sent_today += 1
         acc.last_sent_date = _today_str()
+    ev = "sent" if step == 0 else "followup_sent"
+    log_activity(db, lead.lead_id, "email", ev, f"Email #{step + 1} sent to {lead.public_business_email} via {sender_email}", actor=actor)
     db.commit()
     return lead
 
 
 def sync_imap_replies(db: Session) -> dict:
-    """Poll active SMTP/IMAP accounts for replies and bounces (₹0, stops follow-ups automatically)."""
+    """Poll active SMTP/IMAP accounts for replies and exact per-lead bounces."""
     import email as py_email
     import imaplib
 
     accounts = db.scalars(select(SendingAccount).where(SendingAccount.is_active.is_(True))).all()
-    creds = [
-        (a.smtp_host.replace("smtp.", "imap."), a.smtp_user, a.smtp_password)
-        for a in accounts
-    ]
+    creds = [(a.smtp_host.replace("smtp.", "imap."), a.smtp_user, a.smtp_password) for a in accounts]
     if not creds and (env := _env_smtp()):
         creds.append((env["host"].replace("smtp.", "imap."), env["user"], env["password"]))
     if not creds:
@@ -152,19 +161,25 @@ def sync_imap_replies(db: Session) -> dict:
                 _, data = box.search(None, "ALL")
                 ids = (data[0] or b"").split()[-80:]
                 for mid in ids:
-                    _, msg_data = box.fetch(mid, "(BODY.PEEK[HEADER.FIELDS (FROM SUBJECT)])")
+                    _, msg_data = box.fetch(mid, "(RFC822)")
                     if not msg_data or not isinstance(msg_data[0], tuple):
                         continue
-                    hdr = py_email.message_from_bytes(msg_data[0][1])
-                    frm = (hdr.get("From") or "").lower()
-                    subj = (hdr.get("Subject") or "").lower()
-                    if "mailer-daemon" in frm or "postmaster" in frm or "undeliverable" in subj:
-                        bounced += 1
+                    msg = py_email.message_from_bytes(msg_data[0][1])
+                    frm = (msg.get("From") or "").lower()
+                    subj = (msg.get("Subject") or "").lower()
+                    if "mailer-daemon" in frm or "postmaster" in frm or "undeliverable" in subj or "delivery status" in subj:
+                        raw_txt = msg.as_string().lower()
+                        for em, lead in list(by_email.items()):
+                            if em in raw_txt:
+                                route_email_fallback(db, lead, f"IMAP bounce: {subj[:80]}", actor="imap")
+                                bounced += 1
+                                by_email.pop(em, None)
                         continue
                     for em, lead in list(by_email.items()):
                         if em in frm:
                             lead.outreach_status = "replied"
                             lead.next_sequence_at = None
+                            log_activity(db, lead.lead_id, "email", "replied", f"Reply received: {msg.get('Subject', '')[:120]}", actor="imap")
                             replied += 1
                             by_email.pop(em, None)
         except Exception:

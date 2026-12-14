@@ -204,9 +204,11 @@ def research_lead(db: Session, lead: Lead, client: httpx.Client | None = None, c
             lead.whatsapp_number = a["whatsapp"]
         elif lead.public_business_phone:
             digits = re.sub(r"\D", "", lead.public_business_phone)
-            if len(digits) == 10 and (lead.country or "India").lower() == "india":
+            if len(digits) == 10 and digits[0] in "6789" and (lead.country or "India").lower() == "india":
                 lead.whatsapp_number = "91" + digits
-            elif len(digits) >= 10:
+            elif len(digits) == 12 and digits.startswith("91") and digits[2] in "6789":
+                lead.whatsapp_number = digits
+            elif (lead.country or "India").lower() != "india" and len(digits) >= 10:
                 lead.whatsapp_number = digits
 
         if lead.public_business_email:

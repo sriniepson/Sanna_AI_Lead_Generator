@@ -5,7 +5,7 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 
 from .database import Base, SessionLocal, ensure_columns, engine
-from .routers import auth, autopilot, campaigns, leads, pipeline, reports, runs, webhooks
+from .routers import auth, autopilot, campaigns, leads, pipeline, reports, runs, tracker, webhooks
 from .services.auth import seed_default_users
 from .services.autopilot import autopilot_loop
 
@@ -43,6 +43,7 @@ app.include_router(reports.router)
 app.include_router(campaigns.router)
 app.include_router(autopilot.router)
 app.include_router(webhooks.router)
+app.include_router(tracker.router)
 
 
 @app.get("/api/health")

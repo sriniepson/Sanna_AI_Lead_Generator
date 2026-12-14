@@ -104,6 +104,14 @@ def test_lead_lifecycle_score_draft_patch_export():
     assert rule_r.status_code == 200 and rule_r.json()["industry"] == "IT & SaaS"
     assert client.delete(f"/api/autopilot/{rule_r.json()['id']}", headers=admin_h).status_code == 200
 
+    act_r = client.post(f"/api/leads/{lid}/activity", json={"channel": "whatsapp", "event": "opened_whatsapp", "detail": "Sent WA"}, headers=user_h)
+    assert act_r.status_code == 200
+    acts = client.get(f"/api/leads/{lid}/activities", headers=user_h).json()
+    assert len(acts) >= 1 and acts[0]["channel"] == "whatsapp"
+
+    trk = client.get("/api/tracker?stage=all", headers=user_h).json()
+    assert "funnel" in trk and "leads" in trk
+
 
 def test_spend_guard_cap(monkeypatch):
     monkeypatch.setenv("MONTHLY_SPEND_CAP_INR", "10")

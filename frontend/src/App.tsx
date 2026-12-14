@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Plus, Search, Download, Loader2, FlaskConical, Users, History, ChevronRight, Sparkles, X, CircleAlert, Send, Trash2, Mail, LogOut, RefreshCw, Bot, Play } from 'lucide-react'
-import { api, getToken, setToken, type AuthUser, type AutopilotRule, type BackgroundJob, type Lead, type Run, type SendingAccount, type Summary } from './api'
+import { Plus, Search, Download, Loader2, FlaskConical, Users, History, ChevronRight, Sparkles, X, CircleAlert, Send, Trash2, Mail, LogOut, RefreshCw, Bot, Play, Activity, MessageCircle, Phone } from 'lucide-react'
+import { api, getToken, setToken, type AuthUser, type AutopilotRule, type BackgroundJob, type Lead, type Run, type SendingAccount, type Summary, type TrackerData } from './api'
 import DiscoveryDrawer from './DiscoveryDrawer'
 import LeadDrawer from './LeadDrawer'
 import Login from './Login'
@@ -44,8 +44,8 @@ function ScoreCell({ l }: { l: Lead }) {
   )
 }
 
-function Nav({ view, setView, sum, user, onLogout }: { view: string; setView: (v: 'leads' | 'runs' | 'campaigns' | 'autopilot') => void; sum: Summary | null; user: AuthUser; onLogout: () => void }) {
-  const item = (id: 'leads' | 'runs' | 'campaigns' | 'autopilot', icon: React.ReactNode, text: string) => (
+function Nav({ view, setView, sum, user, onLogout }: { view: string; setView: (v: 'leads' | 'runs' | 'campaigns' | 'autopilot' | 'tracker') => void; sum: Summary | null; user: AuthUser; onLogout: () => void }) {
+  const item = (id: 'leads' | 'runs' | 'campaigns' | 'autopilot' | 'tracker', icon: React.ReactNode, text: string) => (
     <button onClick={() => setView(id)} className={`flex h-8 w-full items-center gap-2.5 rounded-md px-2.5 text-left text-[13px] font-medium whitespace-nowrap ${view === id ? 'bg-white text-ink shadow-xs ring-1 ring-line' : 'text-slate-600 hover:bg-white/60'}`}><span className="shrink-0">{icon}</span><span className="truncate">{text}</span></button>
   )
   return (
@@ -56,6 +56,7 @@ function Nav({ view, setView, sum, user, onLogout }: { view: string; setView: (v
       </div>
       <nav className="space-y-1">
         {item('leads', <Users size={15} />, 'Leads')}
+        {item('tracker', <Activity size={15} />, 'Outreach tracker')}
         {user.role === 'admin' && item('autopilot', <Bot size={15} />, 'Autopilot')}
         {user.role === 'admin' && item('campaigns', <Mail size={15} />, 'Campaigns & SMTP')}
         {item('runs', <History size={15} />, 'Discovery runs')}
@@ -301,10 +302,76 @@ function AutopilotView({ say }: { say: (m: string) => void }) {
   )
 }
 
+function TrackerView({ onSelect }: { onSelect: (l: Lead) => void }) {
+  const [stage, setStage] = useState('all')
+  const [data, setData] = useState<TrackerData | null>(null)
+  const loadTrk = useCallback(() => { api.tracker(stage).then(setData).catch(() => {}) }, [stage])
+  useEffect(() => { loadTrk() }, [loadTrk])
+
+  const cards = [
+    { id: 'qualified', label: 'Ready to Send', val: data?.funnel.qualified ?? 0 },
+    { id: 'sent_1', label: 'Email #1 Sent', val: data?.funnel.sent_1 ?? 0 },
+    { id: 'followed_up', label: 'Followed Up', val: data?.funnel.followed_up ?? 0 },
+    { id: 'bounced', label: 'Bounced (Fallback)', val: data?.funnel.bounced ?? 0 },
+    { id: 'replied', label: 'Replied', val: data?.funnel.replied ?? 0 },
+    { id: 'contacted', label: 'Contacted', val: data?.funnel.contacted ?? 0 },
+  ]
+
+  return (
+    <div className="space-y-4">
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+        {cards.map(c => (
+          <button key={c.id} onClick={() => setStage(s => s === c.id ? 'all' : c.id)} className={`rounded-lg border p-3.5 text-left transition-colors ${stage === c.id ? 'border-ink bg-white ring-1 ring-ink' : 'border-line bg-white hover:bg-slate-50'}`}>
+            <div className="text-[11px] font-medium text-slate-500">{c.label}</div>
+            <div className="tnum mt-1 text-[22px] font-semibold">{c.val}</div>
+          </button>
+        ))}
+      </div>
+
+      <div className="dt-wrap rounded-lg border border-line bg-white shadow-xs">
+        <table className="dt min-w-[820px] text-[13px]">
+          <thead className="border-b border-line bg-slate-50/70 text-[11px] font-medium uppercase tracking-wider text-slate-500">
+            <tr><th>Company</th><th>Email &amp; Status</th><th>Sequence</th><th>Fallback / Next Channel</th><th>Quick Reconnect</th></tr>
+          </thead>
+          <tbody className="divide-y divide-line">
+            {data?.leads.map(l => (
+              <tr key={l.lead_id} onClick={() => onSelect(l)} className="cursor-pointer hover:bg-slate-50">
+                <td><div className="font-medium">{l.company_name}</div><div className="text-[12px] text-slate-500">{l.recommended_sanna_service || l.industry} · Score {l.score ?? '—'}</div></td>
+                <td>
+                  <div className="truncate text-[12px]">{l.public_business_email || 'No email'}</div>
+                  <span className={`text-[11px] font-medium ${l.outreach_status === 'email_bounced' ? 'text-rose-600' : l.outreach_status === 'replied' ? 'text-emerald-600' : 'text-slate-500'}`}>
+                    {label(l.outreach_status)} ({l.email_verification_status.replace(/_/g, ' ')})
+                  </span>
+                </td>
+                <td className="text-[12px] text-slate-600">
+                  {l.sequence_step > 0 ? `Step ${l.sequence_step} sent` : 'Not sent'}
+                  {l.next_sequence_at && <div className="text-[11px] text-slate-400">Next: {new Date(l.next_sequence_at).toLocaleDateString()}</div>}
+                </td>
+                <td className="text-[12px]">
+                  {l.fallback_channel ? <span className="rounded bg-amber-50 px-2 py-0.5 font-medium text-amber-800 uppercase text-[11px]">{l.fallback_channel}</span> : <span className="text-slate-400">—</span>}
+                </td>
+                <td onClick={e => e.stopPropagation()} className="space-x-1.5">
+                  {l.whatsapp_number && l.whatsapp_draft && (
+                    <a href={`https://wa.me/${l.whatsapp_number}?text=${encodeURIComponent(l.whatsapp_draft)}`} target="_blank" rel="noreferrer" onClick={() => api.logActivity(l.lead_id, { channel: 'whatsapp', event: 'opened_whatsapp', detail: 'Opened from Outreach Tracker', mark_contacted: true }).then(loadTrk)} className="inline-flex items-center gap-1 rounded border border-emerald-200 bg-emerald-50 px-2 py-1 text-[11px] font-medium text-emerald-700 hover:bg-emerald-100"><MessageCircle size={11} />WA</a>
+                  )}
+                  {l.public_business_phone && (
+                    <a href={`tel:${l.public_business_phone}`} onClick={() => api.logActivity(l.lead_id, { channel: 'call', event: 'call_initiated', detail: `Dialed ${l.public_business_phone}` }).then(loadTrk)} className="inline-flex items-center gap-1 rounded border border-line bg-white px-2 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-50"><Phone size={11} />Call</a>
+                  )}
+                </td>
+              </tr>
+            ))}
+            {data?.leads.length === 0 && <tr><td colSpan={5} className="py-16 text-center text-slate-500">No leads in this tracker stage yet.</td></tr>}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  )
+}
+
 export default function App() {
   const [user, setUser] = useState<AuthUser | null>(null)
   const [authReady, setAuthReady] = useState(false)
-  const [view, setView] = useState<'leads' | 'runs' | 'campaigns' | 'autopilot'>('leads')
+  const [view, setView] = useState<'leads' | 'runs' | 'campaigns' | 'autopilot' | 'tracker'>('leads')
   const [leads, setLeads] = useState<Lead[]>([])
   const [q, setQ] = useState('')
   const [status, setStatus] = useState('')
@@ -378,12 +445,13 @@ export default function App() {
       <div className="lg:pl-60">
         <header className="flex flex-wrap items-center justify-between gap-4 px-6 pb-5 pt-6">
           <div className="min-w-0">
-            <h1 className="text-[20px] font-semibold tracking-tight">{view === 'leads' ? 'Leads' : view === 'autopilot' ? 'Autopilot & Webhooks' : view === 'campaigns' ? 'Campaigns & SMTP' : 'Discovery runs'}</h1>
+            <h1 className="text-[20px] font-semibold tracking-tight">{view === 'leads' ? 'Leads' : view === 'tracker' ? 'Outreach tracker' : view === 'autopilot' ? 'Autopilot & Webhooks' : view === 'campaigns' ? 'Campaigns & SMTP' : 'Discovery runs'}</h1>
             <p className="mt-1 text-[13px] text-slate-500">
               {view === 'leads' ? 'Pan-India & global businesses ranked by fit, with 5-channel outreach ready.' :
-                view === 'autopilot' ? 'Automated daily discovery, quality gate filtering, and inbound capture webhooks.' :
-                  view === 'campaigns' ? 'Connect free SMTP accounts, manage team logins, and run follow-up sequences.' :
-                    'History of lead-discovery batches, with counts and failures.'}
+                view === 'tracker' ? 'Track sent emails, follow-ups, bounces, and reconnect via WhatsApp or Phone.' :
+                  view === 'autopilot' ? 'Automated daily discovery, quality gate filtering, and inbound capture webhooks.' :
+                    view === 'campaigns' ? 'Connect free SMTP accounts, manage team logins, and run follow-up sequences.' :
+                      'History of lead-discovery batches, with counts and failures.'}
             </p>
           </div>
           <div className="flex flex-wrap shrink-0 items-center gap-2">
@@ -415,7 +483,7 @@ export default function App() {
             </div>
           )}
 
-          {view === 'runs' ? <RunsView /> : view === 'autopilot' && isAdmin ? <AutopilotView say={say} /> : view === 'campaigns' && isAdmin ? <CampaignsView say={say} onRefresh={load} /> : <>
+          {view === 'runs' ? <RunsView /> : view === 'tracker' ? <TrackerView onSelect={setSelected} /> : view === 'autopilot' && isAdmin ? <AutopilotView say={say} /> : view === 'campaigns' && isAdmin ? <CampaignsView say={say} onRefresh={load} /> : <>
             <div className="grid grid-cols-2 divide-x divide-line overflow-hidden rounded-lg border border-line bg-white shadow-xs lg:grid-cols-4">
               <Stat label="Total leads" value={sum?.total ?? '–'} hint={sum ? `${sum.today.saved} added today` : undefined} />
               <Stat label="Hot prospects" value={sum?.hot ?? '–'} hint={sum ? `${sum.warm} warm · ${sum.cold} cold` : undefined} />

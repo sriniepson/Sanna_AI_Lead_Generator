@@ -16,6 +16,7 @@ from ..agents.research import research_lead
 from ..agents.scoring import score_lead
 from ..database import get_db
 from ..models import Lead, User
+from ..services.activity import log_activity
 from ..services.auth import get_current_user
 from ..services.deduplication import dedupe_key, normalize_domain
 
@@ -75,6 +76,7 @@ def capture_inbound_lead(
     score_lead(lead)
     evaluate_quality(lead, db=db, min_score=0)
     draft_outreach(lead, db=db)
+    log_activity(db, lead.lead_id, "web_form", "captured", f"Inbound capture from {lead.source_name}", actor="webhook")
     db.commit()
     return {"captured": True, "lead_id": lead.lead_id, "score": lead.score, "priority_band": lead.priority_band}
 
@@ -107,6 +109,7 @@ def whatsapp_incoming(body: dict, db: Session = Depends(get_db)):
                     lead.outreach_status = "replied"
                     lead.next_sequence_at = None
                     lead.notes = f"[WA Reply] {text}\n" + (lead.notes or "")
+                    log_activity(db, lead.lead_id, "whatsapp", "replied", text[:200], actor="whatsapp_webhook")
                     updated += 1
     db.commit()
     return {"processed": updated}
@@ -135,6 +138,7 @@ def send_whatsapp_cloud(lead_id: str, _: User = Depends(get_current_user), db: S
         raise HTTPException(502, f"WhatsApp API error: {r.text[:200]}")
     lead.outreach_status = "sent"
     lead.record_status = "contacted"
+    log_activity(db, lead.lead_id, "whatsapp", "sent", f"Sent via WhatsApp Cloud API to {lead.whatsapp_number}")
     db.commit()
     return lead
 
@@ -151,6 +155,7 @@ def call_outcome_webhook(body: dict, db: Session = Depends(get_db)):
         raise HTTPException(404, "Lead not found")
     if outcome := body.get("outcome"):
         lead.call_outcome = outcome
+        log_activity(db, lead.lead_id, "call", "call_logged", f"AI Call outcome: {outcome}", actor="voice_agent")
         if outcome.lower() in ("interested", "meeting booked"):
             lead.record_status = "contacted"
             lead.outreach_status = "replied"

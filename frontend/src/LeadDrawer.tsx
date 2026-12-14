@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
 import { X, ExternalLink, Loader2, Copy, Check, Sparkles, FlaskConical, Gauge, Send, Phone, MessageCircle, Share2, Globe } from 'lucide-react'
-import { api, type Lead } from './api'
+import { api, type Lead, type LeadActivity } from './api'
 
-const tabs = ['Overview', 'Score', 'Outreach'] as const
+const tabs = ['Overview', 'Score', 'Outreach', 'Activity'] as const
 const STAGE = ['not_drafted', 'draft_ready', 'approved', 'sent', 'sent_manually', 'opted_out']
 const CALL_OUTCOMES = ['', 'No Answer', 'Callback Requested', 'Interested', 'Not Interested', 'Wrong Number']
 
@@ -20,6 +20,7 @@ export default function LeadDrawer({ lead, isAdmin, onClose, onChange }: { lead:
   const [owner, setOwner] = useState('')
   const [followUp, setFollowUp] = useState('')
   const [notes, setNotes] = useState('')
+  const [acts, setActs] = useState<LeadActivity[]>([])
 
   useEffect(() => {
     setTab('Overview'); setErr('')
@@ -27,6 +28,7 @@ export default function LeadDrawer({ lead, isAdmin, onClose, onChange }: { lead:
     setWa(lead?.whatsapp_draft ?? ''); setCallScript(lead?.call_script ?? ''); setSocialDm(lead?.social_dm_draft ?? '')
     setCallOutcome(lead?.call_outcome ?? '')
     setOwner(lead?.owner ?? ''); setFollowUp(lead?.next_follow_up_date ?? ''); setNotes(lead?.notes ?? '')
+    if (lead?.lead_id) api.activities(lead.lead_id).then(setActs).catch(() => setActs([]))
   }, [lead?.lead_id, lead?.outreach_body, lead?.outreach_subject, lead?.whatsapp_draft, lead?.call_script, lead?.social_dm_draft, lead?.call_outcome, lead?.owner, lead?.next_follow_up_date, lead?.notes])
 
   const run = async (name: string, fn: () => Promise<Lead>) => {
@@ -134,7 +136,7 @@ export default function LeadDrawer({ lead, isAdmin, onClose, onChange }: { lead:
                   <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">2. WhatsApp ({lead.whatsapp_number ? `+${lead.whatsapp_number}` : 'No number'})</span>
                   <div className="flex items-center gap-1.5">
                     {lead.whatsapp_number && <button onClick={() => run('wac', () => api.sendWhatsAppCloud(lead.lead_id))} disabled={!!busy} className="rounded-md border border-slate-300 px-2.5 py-1 text-xs font-medium hover:bg-slate-50">Auto-Send API</button>}
-                    {waHref && <a href={waHref} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 rounded-md bg-emerald-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-emerald-700"><MessageCircle size={13} />Open in WhatsApp</a>}
+                    {waHref && <a href={waHref} target="_blank" rel="noreferrer" onClick={() => api.logActivity(lead.lead_id, { channel: 'whatsapp', event: 'opened_whatsapp', detail: 'Opened pre-filled WhatsApp message', mark_contacted: true }).then(() => api.activities(lead.lead_id).then(setActs))} className="inline-flex items-center gap-1 rounded-md bg-emerald-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-emerald-700"><MessageCircle size={13} />Open in WhatsApp</a>}
                   </div>
                 </div>
                 <textarea value={wa} onChange={e => setWa(e.target.value)} rows={3} className="w-full rounded-md border border-slate-300 px-3 py-1.5 text-xs leading-relaxed" />
@@ -146,7 +148,7 @@ export default function LeadDrawer({ lead, isAdmin, onClose, onChange }: { lead:
                   <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">3. Phone Call &amp; 20s Script</span>
                   <div className="flex items-center gap-2">
                     {lead.public_business_phone && <a href={`tel:${lead.public_business_phone}`} className="inline-flex items-center gap-1 rounded-md border border-slate-300 px-2.5 py-1 text-xs font-medium hover:bg-slate-50"><Phone size={12} />Call {lead.public_business_phone}</a>}
-                    <select value={callOutcome} onChange={e => { setCallOutcome(e.target.value); run('co', () => api.patch(lead.lead_id, { call_outcome: e.target.value || null } as Partial<Lead>)) }} className="rounded-md border border-slate-200 px-2 py-1 text-xs">
+                    <select value={callOutcome} onChange={e => { const val = e.target.value; setCallOutcome(val); run('co', () => api.patch(lead.lead_id, { call_outcome: val || null } as Partial<Lead>)); if (val) api.logActivity(lead.lead_id, { channel: 'call', event: 'call_logged', detail: `Call outcome: ${val}`, mark_contacted: val === 'Interested' || val === 'Callback Requested' }).then(() => api.activities(lead.lead_id).then(setActs)) }} className="rounded-md border border-slate-200 px-2 py-1 text-xs">
                       {CALL_OUTCOMES.map(o => <option key={o} value={o}>{o || 'Call outcome…'}</option>)}
                     </select>
                   </div>
@@ -166,6 +168,21 @@ export default function LeadDrawer({ lead, isAdmin, onClose, onChange }: { lead:
                 <button onClick={() => copy('dm', socialDm)} className="inline-flex items-center gap-1 rounded-md border border-slate-300 px-2.5 py-1 text-xs font-medium hover:bg-slate-50">{copied === 'dm' ? <Check size={13} /> : <Copy size={13} />}{copied === 'dm' ? 'Copied' : 'Copy DM'}</button>
               </div>
             </>)}
+            {tab === 'Activity' && (
+              <div className="space-y-2.5">
+                {acts.length === 0 ? <p className="text-slate-500">No outreach activity logged yet.</p> :
+                  acts.map(a => (
+                    <div key={a.id} className="rounded-lg border border-slate-200 px-3.5 py-2.5">
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="font-semibold uppercase tracking-wide text-slate-700">{a.channel} · {a.event.replace(/_/g, ' ')}</span>
+                        <span className="text-slate-400">{new Date(a.created_at + (a.created_at.endsWith('Z') ? '' : 'Z')).toLocaleString()}</span>
+                      </div>
+                      {a.detail && <p className="mt-1 text-xs text-slate-600">{a.detail}</p>}
+                      <p className="mt-0.5 text-[11px] text-slate-400">By {a.actor}</p>
+                    </div>
+                  ))}
+              </div>
+            )}
           </div>
         </>}
       </aside>

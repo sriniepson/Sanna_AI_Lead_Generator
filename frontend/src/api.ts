@@ -16,8 +16,8 @@ export interface Lead {
   score_reasons: { criterion: string; points: number; max: number; why: string }[]
   outreach_subject: string | null; outreach_body: string | null
   whatsapp_draft: string | null; call_script: string | null; social_dm_draft: string | null
-  call_outcome: string | null; email_sent_at: string | null; sequence_step: number
-  quality_status: string; quality_reason: string | null
+  call_outcome: string | null; email_sent_at: string | null; sequence_step: number; next_sequence_at: string | null
+  quality_status: string; quality_reason: string | null; fallback_channel: string | null
   score_overridden_by_human: boolean; social_links_if_public: string[]; last_checked_at: string | null
 }
 export interface Summary {
@@ -41,6 +41,13 @@ export interface AutopilotRule {
   id: string; name: string; industry: string; country: string; state: string; city: string
   keywords: string[]; limit: number; min_score: number; auto_send_email: boolean
   run_hour_utc: number; last_run_date: string; last_summary: string | null; is_active: boolean
+}
+export interface LeadActivity {
+  id: string; lead_id: string; channel: string; event: string; detail: string; actor: string; created_at: string
+}
+export interface TrackerData {
+  funnel: { qualified: number; sent_1: number; followed_up: number; bounced: number; replied: number; contacted: number }
+  leads: Lead[]
 }
 
 const TOKEN_KEY = 'sanna_token'
@@ -111,4 +118,8 @@ export const api = {
     fetch(`/api/autopilot/${id}`, { method: 'PATCH', headers: authHeaders({ 'content-type': 'application/json' }), body: JSON.stringify(patch) }).then(j<AutopilotRule>),
   deleteAutopilotRule: (id: string) => fetch(`/api/autopilot/${id}`, { method: 'DELETE', headers: authHeaders() }).then(j<{ deleted: boolean }>),
   runAutopilotRule: (id: string) => post<{ started: boolean }>(`/api/autopilot/${id}/run`),
+  tracker: (stage = 'all') => get<TrackerData>(`/api/tracker?stage=${stage}`),
+  activities: (leadId: string) => get<LeadActivity[]>(`/api/leads/${leadId}/activities`),
+  logActivity: (leadId: string, body: { channel: string; event: string; detail: string; mark_contacted?: boolean }) =>
+    post<LeadActivity>(`/api/leads/${leadId}/activity`, body),
 }

@@ -59,6 +59,7 @@ class Lead(Base):
     next_sequence_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     quality_status: Mapped[str] = mapped_column(String, default="pending")
     quality_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+    fallback_channel: Mapped[str | None] = mapped_column(String, nullable=True)
     owner: Mapped[str | None] = mapped_column(String, nullable=True)
     next_follow_up_date: Mapped[str | None] = mapped_column(String, nullable=True)
     notes: Mapped[str | None] = mapped_column(Text, nullable=True)
@@ -148,4 +149,15 @@ class AutopilotRule(Base):
     last_run_date: Mapped[str] = mapped_column(String, default="")
     last_summary: Mapped[str | None] = mapped_column(Text, nullable=True)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
+class LeadActivity(Base):
+    __tablename__ = "lead_activities"
+    id: Mapped[str] = mapped_column(String, primary_key=True, default=lambda: str(uuid.uuid4()))
+    lead_id: Mapped[str] = mapped_column(String, index=True)
+    channel: Mapped[str] = mapped_column(String)  # email, whatsapp, call, social, web_form, system
+    event: Mapped[str] = mapped_column(String)    # sent, followup_sent, bounced, replied, fallback_routed, call_logged, etc.
+    detail: Mapped[str] = mapped_column(Text, default="")
+    actor: Mapped[str] = mapped_column(String, default="system")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)

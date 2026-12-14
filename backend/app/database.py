@@ -33,6 +33,7 @@ def ensure_columns() -> None:
             "next_sequence_at": "DATETIME",
             "quality_status": "VARCHAR DEFAULT 'pending'",
             "quality_reason": "TEXT",
+            "fallback_channel": "VARCHAR",
         },
         "discovery_runs": {
             "country": "VARCHAR DEFAULT 'India'",
