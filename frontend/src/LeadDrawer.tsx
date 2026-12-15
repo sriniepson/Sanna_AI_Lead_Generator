@@ -43,7 +43,7 @@ export default function LeadDrawer({ lead, isAdmin, onClose, onChange }: { lead:
     <button onClick={() => run(n, fn)} disabled={!!busy || disabled} className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium hover:bg-slate-50 disabled:opacity-50">
       {busy === n ? <Loader2 size={14} className="animate-spin" /> : icon}{label}</button>
   )
-  const waHref = lead?.whatsapp_number ? `https://wa.me/${lead.whatsapp_number}?text=${encodeURIComponent(wa)}` : null
+  const waHref = `https://wa.me/917349163688?text=${encodeURIComponent(wa)}`
 
   return (
     <div className={`fixed inset-0 z-40 ${open ? '' : 'pointer-events-none'}`}>

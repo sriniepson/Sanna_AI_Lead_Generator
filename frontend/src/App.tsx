@@ -351,8 +351,8 @@ function TrackerView({ onSelect }: { onSelect: (l: Lead) => void }) {
                   {l.fallback_channel ? <span className="rounded bg-amber-50 px-2 py-0.5 font-medium text-amber-800 uppercase text-[11px]">{l.fallback_channel}</span> : <span className="text-slate-400">—</span>}
                 </td>
                 <td onClick={e => e.stopPropagation()} className="space-x-1.5">
-                  {l.whatsapp_number && l.whatsapp_draft && (
-                    <a href={`https://wa.me/${l.whatsapp_number}?text=${encodeURIComponent(l.whatsapp_draft)}`} target="_blank" rel="noreferrer" onClick={() => api.logActivity(l.lead_id, { channel: 'whatsapp', event: 'opened_whatsapp', detail: 'Opened from Outreach Tracker', mark_contacted: true }).then(loadTrk)} className="inline-flex items-center gap-1 rounded border border-emerald-200 bg-emerald-50 px-2 py-1 text-[11px] font-medium text-emerald-700 hover:bg-emerald-100"><MessageCircle size={11} />WA</a>
+                  {l.whatsapp_draft && (
+                    <a href={`https://wa.me/917349163688?text=${encodeURIComponent(l.whatsapp_draft)}`} target="_blank" rel="noreferrer" onClick={() => api.logActivity(l.lead_id, { channel: 'whatsapp', event: 'opened_whatsapp', detail: 'Opened from Outreach Tracker', mark_contacted: true }).then(loadTrk)} className="inline-flex items-center gap-1 rounded border border-emerald-200 bg-emerald-50 px-2 py-1 text-[11px] font-medium text-emerald-700 hover:bg-emerald-100"><MessageCircle size={11} />WA</a>
                   )}
                   {l.public_business_phone && (
                     <a href={`tel:${l.public_business_phone}`} onClick={() => api.logActivity(l.lead_id, { channel: 'call', event: 'call_initiated', detail: `Dialed ${l.public_business_phone}` }).then(loadTrk)} className="inline-flex items-center gap-1 rounded border border-line bg-white px-2 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-50"><Phone size={11} />Call</a>
