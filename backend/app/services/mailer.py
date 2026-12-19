@@ -110,15 +110,27 @@ def send_lead_email(db: Session, lead: Lead, step: int = 0, actor: str = "system
     msg.set_content(full_body)
 
     try:
-        with smtplib.SMTP(host, port, timeout=20) as smtp:
-            smtp.ehlo()
-            smtp.starttls()
-            smtp.login(user, password)
-            smtp.send_message(msg)
+        if int(port) == 465:
+            with smtplib.SMTP_SSL(host, int(port), timeout=20) as smtp:
+                smtp.ehlo()
+                smtp.login(user, password)
+                smtp.send_message(msg)
+        else:
+            with smtplib.SMTP(host, int(port), timeout=20) as smtp:
+                smtp.ehlo()
+                if smtp.has_extn("starttls"):
+                    smtp.starttls()
+                    smtp.ehlo()
+                smtp.login(user, password)
+                smtp.send_message(msg)
     except (smtplib.SMTPRecipientsRefused, smtplib.SMTPDataError) as e:
         ch = route_email_fallback(db, lead, f"SMTP rejected: {e}", actor=actor)
         db.commit()
         raise ValueError(f"Email bounced ({e}); routed to {ch} fallback") from e
+    except smtplib.SMTPServerDisconnected as e:
+        raise ValueError(
+            f"SMTP connection closed by {host}:{port} — check host/port (465 for SSL, 587 for STARTTLS) and password/App Password"
+        ) from e
 
     now = datetime.now(timezone.utc)
     lead.email_sent_at = now
