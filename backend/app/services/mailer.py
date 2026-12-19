@@ -22,11 +22,14 @@ def _today_str() -> str:
 def _pick_account(db: Session) -> SendingAccount | None:
     today = _today_str()
     accounts = db.scalars(select(SendingAccount).where(SendingAccount.is_active.is_(True))).all()
+    dirty = False
     for acc in accounts:
         if acc.last_sent_date != today:
             acc.sent_today = 0
             acc.last_sent_date = today
-    db.flush()
+            dirty = True
+    if dirty:
+        db.commit()  # release write lock before opening SMTP network socket
     eligible = [a for a in accounts if a.sent_today < a.daily_limit]
     if eligible:
         eligible.sort(key=lambda a: a.sent_today)
